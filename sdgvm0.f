@@ -38,7 +38,7 @@
       REAL*8 sumbio,ans1,ftstmx(maxnft),leaflit(maxnft),stemlit(maxnft)
       REAL*8 rootlit(maxnft),ftwd(maxnft),ftxyl(maxnft),ftpd(maxnft)
       REAL*8 ftsla(maxnft),ftcov(maxnft),lon0,lonf,ftrat(maxnft),kd,kx
-      REAL*8 input_ftsla(maxnft),peak_lai
+      REAL*8 input_ftsla(maxnft),peak_lai,ftkg(maxnft)
       REAL*8 ftvna(maxnft),ftvnb(maxnft),ftjva(maxnft),ftjvb(maxnft)
       REAL*8 ftg0(maxnft),ftg1(maxnft),amax(maxnft),vcmax_from_amax
       REAL*8 stembio,rootbio,sum,solcoo,biotoo,lutab(255,100),awl(4)
@@ -1015,6 +1015,7 @@
       ftToptJ(ft) = 0.0d0
       ftHaJ(ft)   = 0.0d0
       ftHdJ(ft)   = 0.0d0
+      ftkg(ft)    = 0.0d0
       vcmax(:,ft) = 0.0d0
       jmax(:,ft)  = 0.0d0
       pnlc(:,ft)  = 0.0d0
@@ -1061,6 +1062,7 @@
       ftToptJ(ft) = 0.0d0
       ftHaJ(ft)   = 0.0d0
       ftHdJ(ft)   = 0.0d0
+      ftkg(ft)    = 0.0d0
       vcmax(:,ft) = 0.0d0
       jmax(:,ft)  = 0.0d0
       pnlc(:,ft)  = 0.0d0
@@ -1069,7 +1071,7 @@
 *----------------------------------------------------------------------*
 * Read in functional type parameterisation.                            *
 *----------------------------------------------------------------------*
-      pft_nflds = 34
+      pft_nflds = 35
       IF(ttype.ge.1) pft_nflds = 40
 
       READ(98,'(A)') st1
@@ -1131,7 +1133,7 @@
      &ftbbm(ft),ftbb0(ft),ftbbmax(ft),ftbblim(ft),ftssm(ft),ftsss(ft),
      &ftsslim(ft),ftstmx(ft),ftgr0(ft),ftgrf(ft),ftppm0(ft),
      &ftcan_clump(ft),ftvna(ft),ftvnb(ft),ftjva(ft),ftjvb(ft),ftg0(ft),
-     &ftg1(ft)
+     &ftg1(ft),ftkg(ft)
       ftToptV(ft) = 0.0d0
       ftHaV(ft)   = 0.0d0
       ftHdV(ft)   = 0.0d0
@@ -1222,7 +1224,7 @@
      &ftbbm(ft),ftbb0(ft),ftbbmax(ft),ftbblim(ft),ftssm(ft),ftsss(ft),
      &ftsslim(ft),ftstmx(ft),ftgr0(ft),ftgrf(ft),ftppm0(ft),
      &ftcan_clump(ft),ftvna(ft),ftvnb(ft),ftjva(ft),ftjvb(ft),ftg0(ft),
-     &ftg1(ft)
+     &ftg1(ft),ftkg(ft)
       ftToptV(ft) = 0.0d0
       ftHaV(ft)   = 0.0d0
       ftHdV(ft)   = 0.0d0
@@ -3667,7 +3669,7 @@ c     monthly initialisations
      &ce_maxlight(:,:,ft),ce_ga(:,:,ft),ce_rh,
      &sl,hrs,ttype,calc_zen,iyear,
      &ftToptV(ft),ftHaV(ft),ftHdV(ft),ftToptJ(ft),ftHaJ(ft),ftHdJ(ft),
-     &peak_lai)
+     &peak_lai,ftkg(ft))
 
 !            write(*,*) mnth,day,tleaf_n
 c      cbal = -1*(daygpp) + dayra + leafresp + rootresp + stemresp +
