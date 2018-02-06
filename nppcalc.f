@@ -6,7 +6,7 @@
      &wtfc,rlai,
      &t,rh,ca,oi,rn,qdirect,qdiff,can2a,can2g,canrd,canres,suma,amx,
      &amax,hrs,canga,p,mnth,day,nleaf_sum,fpr,gsm,tleaf_n,tleaf_p,
-     &ncalc_type,vcmax_type,
+     &ncalc_type,tpu_collatz,vcmax_type,
      &leaf_nit,vcmax,jmax,pnlc,enzs,ft,kg,sla,can_clump,tassim,tgs,
      &tci,hw_j,cstype,subd_par,thty_dys,year,lat,swr,cld,
      &read_par,env_vcmax,env_jmax,soilp_map,ga,ftvna,ftvnb,ftjva,ftjvb,
@@ -30,7 +30,7 @@
       REAL*8 q_sd,qdiff_sd,brent_solver,t_scalar
       REAL*8 qdirect_sd,canrd,cos_zen,k
       REAL*8 can2a,can2g,rn,wtwp,kg,rht,tpav
-      REAL*8 tppcv,tpgsv,ca,rd(12),tpaj,tppcj,tpgsj,hrs
+      REAL*8 tppcv,tpgsv,ca,rd(12),tpaj,tppcj,tpgsj,hrs,tpap,tppcp,tpgsp
       REAL*8 a(12),gs(12),ci(12),tpac4,tppcc4,tpgsc4,xvmax
       REAL*8 a_sd(12),gs_sd(12),ftToptV,ftHaV,ftHdV,ftToptJ,ftHaJ,ftHdJ
       REAL*8 ci_sd(12),ftvna,ftvnb,ftjva,ftjvb,ftg0,ftg1
@@ -52,6 +52,7 @@
 
       REAL*8 ax,amax,amx,lyr,qt,lat,swr,env_vcmax,env_jmax
       INTEGER i,lai,c3,mnth,day,ncalc_type,vcmax_type,ft,oday
+      INTEGER tpu_collatz 
       INTEGER hw_j,cstype,subd_par,ii,omnth,par_loops,gs_func
       INTEGER thty_dys,year,no_day,read_par,soilp_map,s070607
       INTEGER ttype,calc_zen,luna_calc_days,iyear
@@ -538,7 +539,7 @@
      &vmx(i),xvmax,rd(i),jshade(i),jsunlit(i),upt(i),qshade(i),
      &qsunlit(i),t,rn,soil2g,wtwp,ga,rh,C3,kg,ko,kc,tau,p,oi,ca,
      &a(i),gs(i),ci(i),day,mnth,oday,omnth,.FALSE.,gs_func,ftg0,ftg1,i,
-     &jmx(i))
+     &jmx(i),tpu_collatz)
           ENDDO
 
           if(output.and.(mnth.eq.omnth).and.(day.eq.oday)
@@ -612,7 +613,7 @@
      &vmx(i),xvmax,rd(i),jshade_sd(i),jsunlit_sd(i),upt(i),
      &qshade_sd(i),qsunlit_sd(i),t,rn,soil2g,wtwp,ga,rh,C3,kg,ko,
      &kc,tau,p,oi,ca,a_sd(i),gs_sd(i),ci_sd(i),day,mnth,oday,
-     &omnth,.FALSE.,gs_func,ftg0,ftg1,ii,jmx(i))
+     &omnth,.FALSE.,gs_func,ftg0,ftg1,ii,jmx(i),tpu_collatz)
 
             !LAI loop
             ENDDO
@@ -779,7 +780,7 @@
       SUBROUTINE ASSIMILATION_CALC(fshade,fsunlit,vmx,xvmax,rd,
      &jshade,jsunlit,upt,qshade,qsunlit,t,rn,soil2g,wtwp,ga,rh,C3,kg,
      &ko,kc,tau,p,oi,ca,a,gs,ci,day,mnth,oday,omnth,output,gs_func,g0,
-     &g1,i,pepc)
+     &g1,i,pepc,tpu_collatz)
 
       IMPLICIT NONE
 
@@ -789,11 +790,11 @@
 
       !input variables constant over layers
       real*8   t,rn,soil2g,wtwp,ga,rh,kg,ko,kc,tau,p,oi,ca,g0,g1
-      integer  C3,day,mnth,oday,omnth,gs_func,i
+      integer  C3,day,mnth,oday,omnth,gs_func,i,tpu_collatz
 
       !internal variables
       real*8  tpav,tppcv,cs,tpgsv,brent_solver,gs_leaf 
-      real*8  tpaj,tppcj,tpgsj,dv
+      real*8  tpaj,tppcj,tpgsj,tpap,tppcp,tpgsp,dv
       real*8  tpac4,tppcc4,tpgsc4
       real*8  ashade,pcshade,gsshade
       real*8  asunlit,pcsunlit,gssunlit
@@ -821,32 +822,28 @@
 
           !C3/C4 if
           IF (c3.EQ.1) THEN
-       !     if(.not.brent) then
               CALL ASSVMAX(tpav,tppcv,cs,tpgsv,oi,ca,vmx,
      &rh,kg,ko,kc,tau,rd,ga,t,p,gs_func,g0,g1,dv,i)
-       !     else
-       !       tpav  = brent_solver(1,0.d0,50.d0,
-      !&oi,ca,vmx,0.d0,rh,kg,rd,ga,t,p,gs_func,g0,g1,dv,i,0.d0,0.d0,ftToptV,ftHaV,ftHdV,ftToptJ,ftHaJ,ftHdJ,sum(ce_t(:))/30.d0)
-       !       cs    = ca - tpav*1.0e-6*p/ga
-       !       tpgsv = GS_LEAF(g0,g1,tpav,dv,t,cs,gs_func) * kg
-       !       tppcv = cs - tpav*1.0e-6*p/tpgsv
-       !     endif
+
+            ! - 0 no TPU or collatz smoothing, 1 TPU no collatz smoothing, 2 no TPU with collatz smoothing, 3 both TPU and collatz smoothing, 
+            !if(i.eq.1) print*, tpu_collatz
+            IF((tpu_collatz.EQ.1).OR.(tpu_collatz.EQ.3)) THEN
+              CALL ASSTPU(tpap,tppcp,tpgsp,oi,ca,rh,kg,tau,rd,ga,t,p,
+     &vmx,gs_func,g0,g1,dv,i)
+            ELSE
+              ! if no tpou limitation selected set to v high values
+              tpap  = 1000d0
+              tppcp = 1000d0
+              tpgsp = 1000d0
+            ENDIF
 
             !light or shade leaves
             IF (fshade.GT.0.01d0) THEN
-        !      if(.not.brent) then
                 CALL ASSJ(tpaj,tppcj,tpgsj,oi,ca,rh,kg,tau,rd,ga,t,p,
      &jshade,gs_func,g0,g1,dv,i)
-        !      else
-        !        tpaj  = brent_solver(2,0.d0,40.d0,
-      !&oi,ca,vmx,jshade,rh,kg,rd,ga,t,p,gs_func,g0,g1,dv,i,0.d0,0.d0,ftToptV,ftHaV,ftHdV,ftToptJ,ftHaJ,ftHdJ,sum(ce_t(:))/30.d0)
-        !        cs    = ca - tpaj*1.0e-6*p/ga
-        !        tpgsj = GS_LEAF(g0,g1,tpaj,dv,t,cs,gs_func) * kg
-        !        tppcj = cs - tpaj*1.0e-6*p/tpgsj
-        !      endif
 
               CALL LIMITATIONPROCESS(tpav,tppcv,tpgsv,tpaj,tppcj,
-     &tpgsj,ashade,pcshade,gsshade)
+     &tpgsj,tpap,tppcp,tpgsp,ashade,pcshade,gsshade)
               a  = fshade*ashade
               ci = fshade*pcshade
               gs = fshade*gsshade
@@ -854,19 +851,11 @@
             ENDIF
 
             IF (fsunlit.GT.0.01d0) THEN
-        !      if(.not.brent) then
                 CALL ASSJ(tpaj,tppcj,tpgsj,oi,ca,rh,kg,tau,rd,ga,t,p,
      &jsunlit,gs_func,g0,g1,dv,i)
-        !      else
-        !        tpaj  = brent_solver(2,0.d0,40.d0,
-      !&oi,ca,vmx,jsunlit,rh,kg,rd,ga,t,p,gs_func,g0,g1,dv,i,0.d0,0.d0,ftToptV,ftHaV,ftHdV,ftToptJ,ftHaJ,ftHdJ,sum(ce_t(:))/30.d0)
-        !        cs    = ca - tpaj*1.0e-6*p/ga
-        !        tpgsj = GS_LEAF(g0,g1,tpaj,dv,t,cs,gs_func) * kg
-        !        tppcj = cs - tpaj*1.0e-6*p/tpgsj
-        !      endif
 
               CALL LIMITATIONPROCESS(tpav,tppcv,tpgsv,tpaj,tppcj,
-     &tpgsj,asunlit,pcsunlit,gssunlit)
+     &tpgsj,tpap,tppcp,tpgsp,asunlit,pcsunlit,gssunlit)
               a  = a  + fsunlit*asunlit
               ci = ci + fsunlit*pcsunlit
               gs = gs + fsunlit*gssunlit
@@ -924,19 +913,24 @@
 *----------------------------------------------------------------------*
 
 
-      SUBROUTINE LIMITATIONPROCESS(av,pcv,gsv,aj,pcj,gsj,a,pc,gs)
-      REAL*8 av,pcv,gsv,aj,pcj,gsj,a,pc,gs
+      SUBROUTINE LIMITATIONPROCESS(av,pcv,gsv,ap,pcp,gsp,aj,pcj,gsj,
+     &a,pc,gs)
+      REAL*8 av,pcv,gsv,ap,pcp,gsp,aj,pcj,gsj,a,pc,gs
 
-      IF (av.LT.aj) THEN
-         a = av
+      a = MIN(av,aj,ap) 
+      
+      IF (a.EQ.av) THEN
          gs = gsv
          pc = pcv
-      ELSE
-         a = aj
+      ELSEIF (a.EQ.aj) THEN
          gs = gsj
          pc = pcj
+      ELSEIF (a.EQ.ap) THEN
+         gs = gsp
+         pc = pcp
+      ELSE
+         print*, 'error, no a value assigned:',a,av,aj,ap
       ENDIF
-
 
       RETURN
       END
@@ -1081,7 +1075,7 @@
 *                          SUBROUTINE ASSJ                             *
 *                          ***************                             *
 *                                                                      *
-* ASSVMAX computes the assimilation rate by forming a cubic equation   *
+* ASSJ computes the assimilation rate by forming a cubic equation   *
 * from the equations defining assimilation rate, stomatal conductance, *
 * CO2 partial pressure (assimilation diffusion equaiton) and the       *
 * carboxylation rate. The cubic equation is solved and the largest     *
@@ -1195,6 +1189,120 @@
       gam = 1.0d0 - 0.5d0*oi/tau/ci
 
       RETURN
+      END
+
+*----------------------------------------------------------------------*
+*                                                                      *
+*                          SUBROUTINE ASSTPU                           *
+*                          *****************                           *
+*----------------------------------------------------------------------*
+      SUBROUTINE ASSTPU(a,ci,gs,oi,ca,rh,kg,tau,rd,ga,t,p,vmx,
+     &gs_func,g0,g1,dv,i)
+*----------------------------------------------------------------------*
+      IMPLICIT NONE
+
+      REAL*8 a,ci,oi,ca,rh,tau,rd,vmx,kg,t,p,ga,dv
+      REAL*8 gs_leaf,g0,g1
+      REAL*8 cs,gs,gam,tpua
+      REAL*8 fa,fa0,fa00,faf,a0,af,step
+c      REAL*8 x,y
+      REAL*8 ax,bx,cx
+      INTEGER gs_func,i
+
+      ! set solver step
+      step = 1.0d0
+
+      ! initialise solver
+      a    = 0.0d0
+      cs   = ca - a*1.0e-6*p/ga
+      gs   = GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+      ci   = cs - a*1.0e-6*p/gs
+      gam  = 1.0d0 - 0.5d0*oi/tau/ci
+      !fa0  = a - (gam*j*ci/4.0d0/(ci + oi/tau) - rd)*1.0e6
+      fa0  = a - (gam*TPUA(vmx,ci,oi,tau) - rd)*1.0e6
+      a0   = a
+      fa00 = fa0
+      !if(i.eq.1) print*, gam,j,ci,rd
+
+      ! find values of a, of step difference, between which the solution lies
+50    CONTINUE
+        a   = a + step
+        cs  = ca - a*1.0e-6*p/ga
+        gs  = GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+        ci  = cs - a*1.0e-6*p/gs
+        gam = 1.0d0 - 0.5d0*oi/tau/ci
+        !faf = a - (gam*j*ci/4.0d0/(ci + oi/tau) - rd)*1.0e6
+        faf = a - (gam*TPUA(vmx,ci,oi,tau) - rd)*1.0e6
+        IF (faf.LT.0.0d0) THEN
+          fa0 = faf
+          a0  = a
+          GOTO 50
+        ENDIF
+      af = a
+      !if(i.eq.1) print*, 'a =',0.0,'fa =',fa00,'b =',a,'fb =',faf 
+   
+      ! if lower bound of a >100, set a to zero
+      IF (af.GT.100d0) THEN
+        a   = 0.0d0
+c        cs  = ca - a*1.0e-6*p/ga
+c        gs  = GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+c        ci  = cs - a*1.0e-6*p/gs
+c        gam = 1.0d0 - 0.5d0*oi/tau/ci
+
+      ! else use a quadratic to find the root and solution to a
+      ELSE
+
+        a   = (a0 + af)/2.0d0
+        cs  = ca - a*1.0e-6*p/ga
+        gs  = GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+        ci  = cs - a*1.0e-6*p/gs
+        gam = 1.0d0 - 0.5d0*oi/tau/ci
+        !fa  = a - (gam*j*ci/4.0d0/(ci + oi/tau) - rd)*1.0e6
+        fa  = a - (gam*TPUA(vmx,ci,oi,tau) - rd)*1.0e6
+
+        bx = ((a+a0)*(faf-fa)/(af-a)-(af+a)*(fa-fa0)/(a-a0))/(a0-af)
+        ax = (faf-fa-bx*(af-a))/(af**2-a**2)
+        cx = fa-bx*a-ax*a**2
+
+        ! quadratic solution  
+        IF (abs(ax).GT.0.0d0) THEN
+          IF (bx**2-4.0d0*ax*cx.GT.0.0d0) THEN
+            a = (-bx+(bx**2-4.0d0*ax*cx)**0.5)/(2.0d0*ax)
+        IF (a.GT.af)  a = (-bx-(bx**2-4.0d0*ax*cx)**0.5)/(2.0d0*ax)
+          ELSE
+            a = 0.0d0
+          ENDIF
+        ELSE
+          IF (abs(bx).GT.0.0d0) THEN
+            a =-cx/bx
+          ELSE
+            a = 0.0d0
+          ENDIF
+        ENDIF
+
+      ENDIF
+      !if(i.eq.1) print*, 'a =',0.0,'fa =',fa00,'assim=',a
+
+      ! calculate final values of cs, gs, ci, and gam using solution of a
+      cs  = ca - a*1.0e-6*p/ga
+      gs  = GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+      ci  = cs - a*1.0e-6*p/gs
+      gam = 1.0d0 - 0.5d0*oi/tau/ci
+
+      RETURN
+      END
+
+*----------------------------------------------------------------------*
+      FUNCTION TPUA(vmx,ci,oi,tau)
+
+      IMPLICIT NONE
+      REAL*8 vmx,ci,oi,tau,tpu,alphat 
+      REAL*8 tpua
+
+      tpu    = vmx/3d0
+      alphat = 0d0 
+
+      tpua = 3*tpu*ci/(ci + (1+3*alphat)*0.5d0*oi/tau) 
       END
 
 *----------------------------------------------------------------------*

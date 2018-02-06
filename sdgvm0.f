@@ -80,7 +80,7 @@
 
 
       INTEGER read_clump,hw_j,cstype,calc_zen,phen_cor,pft_nflds
-      INTEGER mswitch,subd_par,switch3,no_slw_lim
+      INTEGER mswitch,subd_par,switch3,no_slw_lim,tpu_collatz 
       INTEGER soilcn_map,soilp_map,vcmax_type,ncalc_type,read_par,ttype
       INTEGER sites,cycle,yr0,yrf,snp_no,snpshts(1000),dschill(maxnft)
       INTEGER ftbbm(maxnft),ftssm(maxnft),ftsss(maxnft),n_fields
@@ -483,7 +483,7 @@
       !read next line of input switches. ln 11 in input.dat
       READ(98,'(1000a)') st1 
       ii = n_fields(st1) 
-      IF (ii.EQ.5) THEN 
+      IF (ii.EQ.6) THEN 
         CALL STRIPBN(st1,i)
         !select canopy nitrogen calculation method
         cstype = 0
@@ -510,16 +510,20 @@
         CALL STRIPBN(st1,i) 
         !switch stomatal conductance function
         IF (i.gt.-1)  gs_func = i 
-        !CALL STRIPBN(st1,i) 
+        CALL STRIPBN(st1,i) 
         !switch electron transport function
         !IF (i.gt.-1)  hw_j = i 
+        !switch TPU & smoothing functions 
+        ! - 0 no TPU or collatz smoothing, 1 TPU no collatz smoothing, 2 no TPU with collatz smoothing, 3 both TPU and collatz smoothing, 
+        IF (i.gt.-1)  tpu_collatz = i 
       ELSE !
         WRITE(*,'('' PROGRAM TERMINATED'')') !
-        WRITE(*,*) 'Line 11 must contain 5 fields' !
+        WRITE(*,*) 'Line 11 must contain 6 fields' !
         WRITE(*,'('' "'',A,''"'')') st1(1:30) !
         STOP !
       ENDIF !
 
+      !print*, tpu_collatz
       
       !the below switches are hard coded as they are unlikely to need changing
       ! - they are only changed if the old (070607) version of the model is used  
@@ -562,45 +566,47 @@
 
       !set default configurations for standard versions
       IF(SDGVM_070607) THEN
-        daily_co2  = 0 
-        read_par   = 0
-        subd_par   = 0 
-        read_clump = 0
-        calc_zen   = 0
-        no_slw_lim = 0
+        daily_co2   = 0 
+        read_par    = 0
+        subd_par    = 0 
+        read_clump  = 0
+        calc_zen    = 0
+        no_slw_lim  = 0
 
-        cstype     = 0  
-        ncalc_type = 0
-        ttype      = 0
-        vcmax_type = 0
-        soilp_map  = 0
-        s070607    = 1
-        gs_func    = 0
+        cstype      = 0  
+        ncalc_type  = 0
+        ttype       = 0
+        vcmax_type  = 0
+        soilp_map   = 0
+        s070607     = 1
+        gs_func     = 0
 
-        soilcn_map = 0
-        phen_cor   = 0 
-        hw_j       = 0
+        soilcn_map  = 0
+        phen_cor    = 0 
+        hw_j        = 0
+        tpu_collatz = 0 
       ENDIF
 
       IF(SDGVM_140129) THEN
-        daily_co2  = 0 
-        read_par   = 1
-        subd_par   = 1
-        read_clump = 0
-        calc_zen   = 1 
-        no_slw_lim = 0
+        daily_co2   = 0 
+        read_par    = 1
+        subd_par    = 1
+        read_clump  = 0
+        calc_zen    = 1 
+        no_slw_lim  = 0
 
-        cstype     = 0
-        ncalc_type = 1
-        ttype      = 0
-        vcmax_type = 8 ! Kattge 2009 oxisol for EvBl, Jmax~Vcmax from Walker 2014
-        soilp_map  = 0 
-        s070607    = 0
-        gs_func    = 0
+        cstype      = 0
+        ncalc_type  = 1
+        ttype       = 0
+        vcmax_type  = 8 ! Kattge 2009 oxisol for EvBl, Jmax~Vcmax from Walker 2014
+        soilp_map   = 0 
+        s070607     = 0
+        gs_func     = 0
 
-        soilcn_map = 0
-        phen_cor   = 1
-        hw_j       = 0
+        soilcn_map  = 0
+        phen_cor    = 1
+        hw_j        = 0
+        tpu_collatz = 0 
       ENDIF
 
       if(goudriaan_old) hw_j = 3
@@ -3644,7 +3650,7 @@ c     monthly initialisations
      &tsumam(ft),stemfr(ft),lmor_sc(:,ft),nleaf,chill(ft),dschill(ft),
      &fpr,gsm(ft),swr(mnth,day),tleaf_n,tleaf_p,
      &ncalc_type,leaf_nit,vcmax(:,ft),jmax(:,ft),pnlc(:,ft),enzs(:,ft),
-     &vcmax_type,
+     &vcmax_type,tpu_collatz,
      &leafresp,rootresp,stemresp,daynpp,read_par,kg(ft),
      &ftcan_clump(ft),tassim,tgs,tci,hw_j,cstype,phen_cor,subd_par,
      &env_vcmax(ft),env_jmax(ft),soilp_map,can2g,canga,ga,

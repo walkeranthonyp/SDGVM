@@ -16,8 +16,8 @@
      &yield,ft,resp,sm_trig,qdirect,qdiff,suma,tsumam,stemfr,
      &lmor_sc,nleaf,chill,dschill,fpr,gsm,swr,tleaf_n,tleaf_p,
      &ncalc_type,leaf_nit,vcmax,jmax,pnlc,enzs,
-     &vcmax_type,leafresp,rootresp,stemresp,daynpp,read_par,kg,
-     &can_clump,tassim,tgs,tci,hw_j,cstype,phen_cor,
+     &vcmax_type,tpu_collatz,leafresp,rootresp,stemresp,daynpp,read_par,
+     &kg,can_clump,tassim,tgs,tci,hw_j,cstype,phen_cor,
      &subd_par,env_vcmax,env_jmax,soilp_map,can2g,canga,ga,
      &ftvna,ftvnb,ftjva,ftjvb,ftg0,ftg1,no_slw_lim,par_loops,s070607,
      &gs_func,ce_light,ce_ci,ce_t,ce_maxlight,ce_ga,ce_rh,
@@ -54,6 +54,7 @@
       INTEGER ftdth,ss,dsbb,chill,dschill,ncalc_type,read_par,iyear
       INTEGER hw_j,cstype,calc_zen,phen_cor,subd_par,soilp_map
       INTEGER no_slw_lim,vcmax_type,par_loops,s070607,gs_func,ttype
+      INTEGER tpu_collatz 
       LOGICAL veg
       INCLUDE 'param.inc'
 
@@ -258,7 +259,7 @@ c     z0=roughness length
         CALL NPPCALC(npp_eff,c3,soilc,soiln,minn,soil2g,wtwp,wtfc,
      &rlai,t,rh,ca,oi,rn,qdirect,qdiff,can2a,can2g,canrd,canres,suma(1),
      &amx,amax,hrs,canga/1.3d0,p,mnth,day,nleaf,fpr,gsm,
-     &tleaf_n,tleaf_p,ncalc_type,
+     &tleaf_n,tleaf_p,ncalc_type,tpu_collatz,
      &vcmax_type,leaf_nit,vcmax,jmax,pnlc,enzs,ft,kg,sla,can_clump,
      &tassim,tgs,tci,hw_j,cstype,subd_par,thty_dys,
      &year,lat,swr,cld,read_par,env_vcmax,env_jmax,soilp_map,ga,
