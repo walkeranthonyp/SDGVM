@@ -822,7 +822,7 @@
 
           !C3/C4 if
           IF (c3.EQ.1) THEN
-              CALL ASSVMAX(tpav,tppcv,cs,tpgsv,oi,ca,vmx,
+            CALL ASSVMAX(tpav,tppcv,cs,tpgsv,oi,ca,vmx,
      &rh,kg,ko,kc,tau,rd,ga,t,p,gs_func,g0,g1,dv,i)
 
             ! - 0 no TPU or collatz smoothing, 1 TPU no collatz smoothing, 2 no TPU with collatz smoothing, 3 both TPU and collatz smoothing, 
@@ -831,19 +831,26 @@
               CALL ASSTPU(tpap,tppcp,tpgsp,oi,ca,rh,kg,tau,rd,ga,t,p,
      &vmx,gs_func,g0,g1,dv,i)
             ELSE
-              ! if no tpou limitation selected set to v high values
+              ! if no tpu limitation selected set to v high values
               tpap  = 1000d0
-              tppcp = 1000d0
-              tpgsp = 1000d0
+c              tppcp = 1000d0
+c              tpgsp = 1000d0
             ENDIF
 
             !light or shade leaves
             IF (fshade.GT.0.01d0) THEN
-                CALL ASSJ(tpaj,tppcj,tpgsj,oi,ca,rh,kg,tau,rd,ga,t,p,
+              CALL ASSJ(tpaj,tppcj,tpgsj,oi,ca,rh,kg,tau,rd,ga,t,p,
      &jshade,gs_func,g0,g1,dv,i)
 
-              CALL LIMITATIONPROCESS(tpav,tppcv,tpgsv,tpaj,tppcj,
-     &tpgsj,tpap,tppcp,tpgsp,ashade,pcshade,gsshade)
+c              CALL LIMITATIONPROCESS(tpav,tppcv,tpgsv,tpaj,tppcj,
+c     &tpgsj,tpap,tppcp,tpgsp,ashade,pcshade,gsshade)
+              CALL LIMITATIONPROCESS(tpav,tpaj,tpap,ashade,tpu_collatz)
+              ! convert to net assimilation rate
+              ashade  = ashade - rd*1.0e6 
+              cs      = ca - ashade*1.0e-6*p/ga
+              gsshade = GS_LEAF(g0,g1,ashade,dv,t,cs,gs_func) * kg
+              pcshade = cs - ashade*1.0e-6*p/gs
+              ! calculate canopy layer rates
               a  = fshade*ashade
               ci = fshade*pcshade
               gs = fshade*gsshade
@@ -851,11 +858,18 @@
             ENDIF
 
             IF (fsunlit.GT.0.01d0) THEN
-                CALL ASSJ(tpaj,tppcj,tpgsj,oi,ca,rh,kg,tau,rd,ga,t,p,
+              CALL ASSJ(tpaj,tppcj,tpgsj,oi,ca,rh,kg,tau,rd,ga,t,p,
      &jsunlit,gs_func,g0,g1,dv,i)
 
-              CALL LIMITATIONPROCESS(tpav,tppcv,tpgsv,tpaj,tppcj,
-     &tpgsj,tpap,tppcp,tpgsp,asunlit,pcsunlit,gssunlit)
+c              CALL LIMITATIONPROCESS(tpav,tppcv,tpgsv,tpaj,tppcj,
+c     &tpgsj,tpap,tppcp,tpgsp,asunlit,pcsunlit,gssunlit)
+              CALL LIMITATIONPROCESS(tpav,tpaj,tpap,asunlit,tpu_collatz)
+              ! convert to net assimilation rate
+              asunlit  = asunlit - rd*1.0e6 
+              cs       = ca - asunlit*1.0e-6*p/ga
+              gssunlit = GS_LEAF(g0,g1,asunlit,dv,t,cs,gs_func) * kg
+              pcsunlit = cs - asunlit*1.0e-6*p/gs
+              ! calculate canopy layer rates
               a  = a  + fsunlit*asunlit
               ci = ci + fsunlit*pcsunlit
               gs = gs + fsunlit*gssunlit
@@ -913,24 +927,36 @@
 *----------------------------------------------------------------------*
 
 
-      SUBROUTINE LIMITATIONPROCESS(av,pcv,gsv,aj,pcj,gsj,ap,pcp,gsp,
-     &a,pc,gs)
-      REAL*8 av,pcv,gsv,aj,pcj,gsj,ap,pcp,gsp,a,pc,gs
+c      SUBROUTINE LIMITATIONPROCESS(av,pcv,gsv,aj,pcj,gsj,ap,pcp,gsp,
+c     &a,pc,gs)
+      SUBROUTINE LIMITATIONPROCESS(av,aj,ap,a,pc,gsi,tpu_collatz)
 
-      a = MIN(av,aj,ap) 
-      
-      IF (a.EQ.av) THEN
-         gs = gsv
-         pc = pcv
-      ELSEIF (a.EQ.aj) THEN
-         gs = gsj
-         pc = pcj
-      ELSEIF (a.EQ.ap) THEN
-         gs = gsp
-         pc = pcp
+c      REAL*8  av,pcv,gsv,aj,pcj,gsj,ap,pcp,gsp,a,pc,gs
+      REAL*8  av,ap,aj,a,pc,gs
+      INTEGER tpu_collatz
+
+      IF(tpu_collatz.EQ.0) THEN
+        a = MIN(av,aj) 
+      ELSE IF(tpu_collatz.EQ.1) THEN
+        a = MIN(av,aj,ap) 
+      ELSE IF(tpu_collatz.EQ.2) THEN
+      ELSE IF(tpu_collatz.EQ.3) THEN
       ELSE
-         print*, 'error, no a value assigned:',a,av,aj,ap
+         print*, 'ERROR: no method for tpu_collatz:', tpu_collatz
       ENDIF
+
+c      IF (a.EQ.av) THEN
+c         gs = gsv
+c         pc = pcv
+c      ELSEIF (a.EQ.aj) THEN
+c         gs = gsj
+c         pc = pcj
+c      ELSEIF (a.EQ.ap) THEN
+c         gs = gsp
+c         pc = pcp
+c      ELSE
+c         print*, 'error, no a value assigned:',a,av,aj,ap
+c      ENDIF
 
       RETURN
       END
@@ -959,35 +985,9 @@
       REAL*8 gs_leaf
       INTEGER i,gs_func
 
-!      gsmin = 0.005d0
-
-!      x = 3.0d0 + 0.2d0*t
-!      if (x.LT.0.25d0) x = 0.25d0
-!      y = 1.5d0
-
-!      dv = 0.6108d0*exp(17.269d0*t/(237.3d0 + t))*(1.0d0 - 
-!     &rh/100.0d0)
-
-      !if (5.gt.30) then
-      !do i=0,200
-      !a = real(i)/10.0d0
-      !cs = ca - a*1.0e-6*p/ga
-      !gs = gsmin + (x*a/(1.0d0 + dv/y)/(cs*10.0d0 - 
-      !&1.54d0*t))*kg
-      !ci = cs - a*1.0e-6*p/gs
-      !gam = 1.0d0 - 0.5d0*oi/tau/ci
-      !fa0 = a - (gam*vmx*ci/(ci + kc*(1.0d0 + oi/ko)) -
-      !&rd)*1.0e6
-      !print'(7f10.3)',a,fa0,cs,gs,ci,gam,(x*a/(1.0d0 + dv/y)/(cs*10.0d0
-      !& - 1.54d0*t))
-      !enddo
-      !endif
-
       step = 1.0d0
       a = 0.0d0
       cs = ca - a*1.0e-6*p/ga
-!      gs = gsmin + (x*a/(1.0d0 + dv/y)/(cs*10.0d0 - 
-!     &1.54d0*t))*kg
       gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
 
       ci = cs - a*1.0e-6*p/gs
@@ -1002,8 +1002,6 @@
 50    CONTINUE
         a = a + step
         cs = ca - a*1.0e-6*p/ga
-!        gs = gsmin + (x*a/(1.0d0 + dv/y)/(cs*10.0d0 - 
-!     &1.54d0*t))*kg
         gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
         ci = cs - a*1.0e-6*p/gs
         gam = 1.0d0 - 0.5d0*oi/tau/ci
@@ -1019,17 +1017,13 @@
 
       IF (af.GT.100d0) THEN
         a = 0.0d0
-        cs = ca - a*1.0e-6*p/ga
-!        gs = gsmin + (x*a/(1.0d0 + dv/y)/(cs*10.0d0 - 
-!     &1.54d0*t))*kg
-        gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
-        ci = cs - a*1.0e-6*p/gs
-        gam = 1.0d0 - 0.5d0*oi/tau/ci
+c        cs = ca - a*1.0e-6*p/ga
+c        gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+c        ci = cs - a*1.0e-6*p/gs
+c        gam = 1.0d0 - 0.5d0*oi/tau/ci
       ELSE
         a = (a0 + af)/2.0d0
         cs = ca - a*1.0e-6*p/ga
-!        gs = gsmin + (x*a/(1.0d0 + dv/y)/(cs*10.0d0 - 
-!     &1.54d0*t))*kg
         gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
         ci = cs - a*1.0e-6*p/gs
         gam = 1.0d0 - 0.5d0*oi/tau/ci
@@ -1057,15 +1051,14 @@
 
       ENDIF
 
-        !if(i.eq.1) print*, 'a =',0.0,'fa =',fa00,'assim=',a
-        cs = ca - a*1.0e-6*p/ga
-!        gs = gsmin + (x*a/(1.0d0 + dv/y)/(cs*10.0d0 - 
-!     &1.54d0*t))*kg
-        gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
-        ci = cs - a*1.0e-6*p/gs
-        gam = 1.0d0 - 0.5d0*oi/tau/ci
-*      print'(6f10.3)',a,fa0,cs,gs,ci,gam
-*      print*
+c      !if(i.eq.1) print*, 'a =',0.0,'fa =',fa00,'assim=',a
+c      cs = ca - a*1.0e-6*p/ga
+c      gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+c      ci = cs - a*1.0e-6*p/gs
+c      gam = 1.0d0 - 0.5d0*oi/tau/ci
+
+      ! return gross assimulation rate (net of photorespiration)
+      a   = a + rd*1.0e6 
 
       RETURN
       END
@@ -1095,20 +1088,9 @@
       REAL*8 ax,bx,cx,gs_leaf,g0,g1
       INTEGER gs_func,i
 
-!      gsmin = 0.005d0
-
-!      x = 3.0d0 + 0.2d0*t
-!      if (x.LT.0.25d0) x = 0.25d0
-!      y = 1.5
-
-!      dv = 0.6108d0*exp(17.269d0*t/(237.3d0 + t))*(1.1d0 - 
-!     &rh/100.0d0)
-
       step = 1.0d0
       a = 0.0d0
       cs = ca - a*1.0e-6*p/ga
-!      gs = gsmin + (x*a/(1.0d0 + dv/y)/(cs*10.0d0 - 
-!     &1.54d0*t))*kg
       gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
       ci = cs - a*1.0e-6*p/gs
       gam = 1.0d0 - 0.5d0*oi/tau/ci
@@ -1122,8 +1104,6 @@
 50    CONTINUE
         a = a + step
         cs = ca - a*1.0e-6*p/ga
-!        gs = gsmin + (x*a/(1.0d0 + dv/y)/(cs*10.0d0 - 
-!     &1.54d0*t))*kg
         gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
         ci = cs - a*1.0e-6*p/gs
         gam = 1.0d0 - 0.5d0*oi/tau/ci
@@ -1140,18 +1120,14 @@
 
       IF (af.GT.100d0) THEN
         a = 0.0d0
-        cs = ca - a*1.0e-6*p/ga
-!        gs = gsmin + (x*a/(1.0d0 + dv/y)/(cs*10.0d0 - 
-!     &1.54d0*t))*kg
-        gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
-        ci = cs - a*1.0e-6*p/gs
-        gam = 1.0d0 - 0.5d0*oi/tau/ci
+c        cs = ca - a*1.0e-6*p/ga
+c        gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+c        ci = cs - a*1.0e-6*p/gs
+c        gam = 1.0d0 - 0.5d0*oi/tau/ci
       ELSE
 
         a = (a0 + af)/2.0d0
         cs = ca - a*1.0e-6*p/ga
-!        gs = gsmin + (x*a/(1.0d0 + dv/y)/(cs*10.0d0 - 
-!     &1.54d0*t))*kg
         gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
         ci = cs - a*1.0e-6*p/gs
         gam = 1.0d0 - 0.5d0*oi/tau/ci
@@ -1181,12 +1157,13 @@
 
       !if(i.eq.1) print*, 'a =',0.0,'fa =',fa00,'assim=',a
  
-      cs = ca - a*1.0e-6*p/ga
-!      gs = gsmin + (x*a/(1.0d0 + dv/y)/(cs*10.0d0 - 
-!     &1.54d0*t))*kg
-      gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
-      ci = cs - a*1.0e-6*p/gs
-      gam = 1.0d0 - 0.5d0*oi/tau/ci
+c      cs = ca - a*1.0e-6*p/ga
+c      gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+c      ci = cs - a*1.0e-6*p/gs
+c      gam = 1.0d0 - 0.5d0*oi/tau/ci
+
+      ! return gross assimulation rate (net of photorespiration)
+      a   = a + rd*1.0e6 
 
       RETURN
       END
@@ -1283,11 +1260,14 @@ c        gam = 1.0d0 - 0.5d0*oi/tau/ci
       ENDIF
       !if(i.eq.1) print*, 'a =',0.0,'fa =',fa00,'assim=',a
 
-      ! calculate final values of cs, gs, ci, and gam using solution of a
-      cs  = ca - a*1.0e-6*p/ga
-      gs  = GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
-      ci  = cs - a*1.0e-6*p/gs
-      gam = 1.0d0 - 0.5d0*oi/tau/ci
+c      ! calculate final values of cs, gs, ci, and gam using solution of a
+c      cs  = ca - a*1.0e-6*p/ga
+c      gs  = GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+c      ci  = cs - a*1.0e-6*p/gs
+c      gam = 1.0d0 - 0.5d0*oi/tau/ci
+
+      ! return gross assimulation rate (net of photorespiration)
+      a   = a + rd*1.0e6 
 
       RETURN
       END
