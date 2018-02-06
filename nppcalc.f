@@ -913,9 +913,9 @@
 *----------------------------------------------------------------------*
 
 
-      SUBROUTINE LIMITATIONPROCESS(av,pcv,gsv,ap,pcp,gsp,aj,pcj,gsj,
+      SUBROUTINE LIMITATIONPROCESS(av,pcv,gsv,aj,pcj,gsj,ap,pcp,gsp,
      &a,pc,gs)
-      REAL*8 av,pcv,gsv,ap,pcp,gsp,aj,pcj,gsj,a,pc,gs
+      REAL*8 av,pcv,gsv,aj,pcj,gsj,ap,pcp,gsp,a,pc,gs
 
       a = MIN(av,aj,ap) 
       
