@@ -822,24 +822,28 @@
 
           !C3/C4 if
           IF (c3.EQ.1) THEN
-            CALL ASSVMAX(tpav,tppcv,cs,tpgsv,oi,ca,vmx,
+c            CALL ASSVMAX(tpav,tppcv,cs,tpgsv,oi,ca,vmx,
+c     &rh,kg,ko,kc,tau,rd,ga,t,p,gs_func,g0,g1,dv,i)
+            CALL ASSVMAX(tpav,oi,ca,vmx,
      &rh,kg,ko,kc,tau,rd,ga,t,p,gs_func,g0,g1,dv,i)
 
             ! - 0 no TPU or collatz smoothing, 1 TPU no collatz smoothing, 2 no TPU with collatz smoothing, 3 both TPU and collatz smoothing, 
             !if(i.eq.1) print*, tpu_collatz
             IF((tpu_collatz.EQ.1).OR.(tpu_collatz.EQ.3)) THEN
-              CALL ASSTPU(tpap,tppcp,tpgsp,oi,ca,rh,kg,tau,rd,ga,t,p,
+c              CALL ASSTPU(tpap,tppcp,tpgsp,oi,ca,rh,kg,tau,rd,ga,t,p,
+c     &vmx,gs_func,g0,g1,dv,i)
+              CALL ASSTPU(tpap,oi,ca,rh,kg,tau,rd,ga,t,p,
      &vmx,gs_func,g0,g1,dv,i)
             ELSE
               ! if no tpu limitation selected set to v high values
               tpap  = 1000d0
-c              tppcp = 1000d0
-c              tpgsp = 1000d0
             ENDIF
 
             !light or shade leaves
             IF (fshade.GT.0.01d0) THEN
-              CALL ASSJ(tpaj,tppcj,tpgsj,oi,ca,rh,kg,tau,rd,ga,t,p,
+c              CALL ASSJ(tpaj,tppcj,tpgsj,oi,ca,rh,kg,tau,rd,ga,t,p,
+c     &jshade,gs_func,g0,g1,dv,i)
+              CALL ASSJ(tpaj,oi,ca,rh,kg,tau,rd,ga,t,p,
      &jshade,gs_func,g0,g1,dv,i)
 
 c              CALL LIMITATIONPROCESS(tpav,tppcv,tpgsv,tpaj,tppcj,
@@ -858,7 +862,9 @@ c     &tpgsj,tpap,tppcp,tpgsp,ashade,pcshade,gsshade)
             ENDIF
 
             IF (fsunlit.GT.0.01d0) THEN
-              CALL ASSJ(tpaj,tppcj,tpgsj,oi,ca,rh,kg,tau,rd,ga,t,p,
+c              CALL ASSJ(tpaj,tppcj,tpgsj,oi,ca,rh,kg,tau,rd,ga,t,p,
+c     &jsunlit,gs_func,g0,g1,dv,i)
+              CALL ASSJ(tpaj,oi,ca,rh,kg,tau,rd,ga,t,p,
      &jsunlit,gs_func,g0,g1,dv,i)
 
 c              CALL LIMITATIONPROCESS(tpav,tppcv,tpgsv,tpaj,tppcj,
@@ -929,10 +935,10 @@ c     &tpgsj,tpap,tppcp,tpgsp,asunlit,pcsunlit,gssunlit)
 
 c      SUBROUTINE LIMITATIONPROCESS(av,pcv,gsv,aj,pcj,gsj,ap,pcp,gsp,
 c     &a,pc,gs)
-      SUBROUTINE LIMITATIONPROCESS(av,aj,ap,a,pc,gsi,tpu_collatz)
+      SUBROUTINE LIMITATIONPROCESS(av,aj,ap,a,tpu_collatz)
 
 c      REAL*8  av,pcv,gsv,aj,pcj,gsj,ap,pcp,gsp,a,pc,gs
-      REAL*8  av,ap,aj,a,pc,gs
+      REAL*8  av,ap,aj,a,colim
       INTEGER tpu_collatz
 
       IF(tpu_collatz.EQ.0) THEN
@@ -940,7 +946,9 @@ c      REAL*8  av,pcv,gsv,aj,pcj,gsj,ap,pcp,gsp,a,pc,gs
       ELSE IF(tpu_collatz.EQ.1) THEN
         a = MIN(av,aj,ap) 
       ELSE IF(tpu_collatz.EQ.2) THEN
+        a  = colim(av,aj,2000d0,0.95d0,0.98d0)
       ELSE IF(tpu_collatz.EQ.3) THEN
+        a  = colim(av,aj,ap,0.95d0,0.98d0)
       ELSE
          print*, 'ERROR: no method for tpu_collatz:', tpu_collatz
       ENDIF
@@ -962,6 +970,35 @@ c      ENDIF
       END
 
 *----------------------------------------------------------------------*
+*     Colimited photosynthesis  
+*     Collatz etal 1991 & 1992
+*----------------------------------------------------------------------*
+ 
+      FUNCTION colim(ac,aj,ap,theta_cj,theta_cjp)
+      
+      IMPLICIT NONE
+
+      REAL*8 :: colim,quad_smallroot
+      REAL*8 :: ac,aj,ap,acj,acjp,theta_cj,theta_cjp,b,c
+      
+      ! colimited Je and Ji photosynthesis
+      b   = ac + aj
+      c   = ac * aj  
+      acj = quad_smallroot(theta_cj,-b,c)
+      !print*, '     colim acj:',acj,b,c
+      
+      ! colimited above and Jc photosynthesis
+      b    = acj + ap
+      c    = acj * ap
+      acjp = quad_smallroot(theta_cjp,-b,c)
+      !print*, '     colim acjp:',acjp,b,c
+ 
+      colim = acjp 
+
+      END
+
+
+*----------------------------------------------------------------------*
 *                                                                      *
 *                          SUBROUTINE ASSVMAX                          *
 *                          ******************                          *
@@ -976,7 +1013,9 @@ c      ENDIF
 *     = oi,ca,vmx(i),c1,c2,rh,ko,kc,kg,tau,rd.                         *
 *                                                                      *
 *----------------------------------------------------------------------*
-      SUBROUTINE ASSVMAX(a,ci,cs,gs,oi,ca,vmx,rh,kg,ko,kc,tau,rd,ga,t,p,
+c      SUBROUTINE ASSVMAX(a,ci,cs,gs,oi,ca,vmx,rh,kg,ko,kc,tau,rd,ga,t,p,
+c     &gs_func,g0,g1,dv,i)
+      SUBROUTINE ASSVMAX(a,oi,ca,vmx,rh,kg,ko,kc,tau,rd,ga,t,p,
      &gs_func,g0,g1,dv,i)
 *----------------------------------------------------------------------*
       IMPLICIT NONE
@@ -1078,8 +1117,9 @@ c      gam = 1.0d0 - 0.5d0*oi/tau/ci
 *     = oi,ca,vmx(i),c1,c2,rh,ko,kc,kg,tau,rd.                         *
 *                                                                      *
 *----------------------------------------------------------------------*
-      SUBROUTINE ASSJ(a,ci,gs,oi,ca,rh,kg,tau,rd,ga,t,p,j,gs_func,g0,g1,
-     &dv,i)
+c      SUBROUTINE ASSJ(a,ci,gs,oi,ca,rh,kg,tau,rd,ga,t,p,j,gs_func,g0,g1,
+c     &dv,i)
+      SUBROUTINE ASSJ(a,oi,ca,rh,kg,tau,rd,ga,t,p,j,gs_func,g0,g1,dv,i)
 *----------------------------------------------------------------------*
       IMPLICIT NONE
 
@@ -1173,7 +1213,9 @@ c      gam = 1.0d0 - 0.5d0*oi/tau/ci
 *                          SUBROUTINE ASSTPU                           *
 *                          *****************                           *
 *----------------------------------------------------------------------*
-      SUBROUTINE ASSTPU(a,ci,gs,oi,ca,rh,kg,tau,rd,ga,t,p,vmx,
+c      SUBROUTINE ASSTPU(a,ci,gs,oi,ca,rh,kg,tau,rd,ga,t,p,vmx,
+c     &gs_func,g0,g1,dv,i)
+      SUBROUTINE ASSTPU(a,oi,ca,rh,kg,tau,rd,ga,t,p,vmx,
      &gs_func,g0,g1,dv,i)
 *----------------------------------------------------------------------*
       IMPLICIT NONE
