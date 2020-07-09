@@ -17,10 +17,11 @@ rm(list=ls())
 # output timesteps to process
 annual  <- T
 monthly <- T
-daily   <- T
+daily   <- F
 
 # stich output files from all grids into a single file
 stich   <- T
+mc      <- T
 
 # delete sub-grid files once processesed
 delete  <- F 
@@ -28,14 +29,16 @@ delete  <- F
 # write CMOR netcdf output
 netcdf  <- F
 
-# simulation res 1x1 degree, F - 3.75 x 2.5
-deg1    <- T
+# simulation res 1x1 degree, F - 0.5 x 0.5 
+deg1    <- F
 
 # main directory
-dir  <- '~/models/SDGVM/'
+#dir  <- '~/models/SDGVM/'
+dir <- '/group_workspaces/jasmin2/nexcs/pmcguire/TRENDYv8/'
 
 # source code tools directory
-fd   <- paste(dir,'src/sdgvm/tools/',sep='/')
+#fd   <- paste(dir,'src/sdgvm/tools/',sep='/')
+fd   <- paste(dir,'sdgvm/tools/',sep='/')
 
 # directory in which simulation directory lives
 wd   <- paste(dir,'run/',sep='/')
@@ -46,51 +49,65 @@ sim  <- c('blank/')
 # index array to index the above 'sim' vector
 pia  <- 1
 
-# start year and number of years of data in daily and monthly output
-sty  <- 1901
-#ny   <- 112
-ny   <- 113
+# start year and number of years of data in daily and monthly SDGVM output
+sty  <- 1700 
+ny   <- 319 
+
+# years of output requested for netcdf
+outsyear <- 1700 
+outeyear <- 2018 
 
 # number of parallel grid directories 
-grids  <- 30
+grids  <- 64 
 
 # number of cores to run the analysis over 
-cores  <- 32
+cores  <- 8 
 
 #file names etc
 fend   <- '.dat'
 ncf    <- 'SDGVM'
 ncfend <- '.nc'
 
-# netcdf files to create
-#ncdf_avars <- c('cVeg','cLitter','cSoil','cVegpft','fFire','fLuc','cLeaf','cRoot','burntArea')
-ncdf_avars <- NULL 
 
+# netcdf files to create
+ncdf_avars <- c('cVeg','cLitter','cSoil','cRoot','burntArea','landCoverFrac')
+#ncdf_avars <- c('cVeg','cLitter','cSoil','fFire','fLuc','cLeaf','cRoot','burntArea')
+#ncdf_avars <- c('fFire','fLuc')
+#ncdf_avars <- 'cVegpft' 
+#ncdf_avars <- 'fLeach' 
+#ncdf_avars <- 'pot_evapotrans' 
+#ncdf_avars <- NULL 
+
+#ncdf_mvars <- c('tas','pr')
+#ncdf_mvars <- 'snow_depthpft' 
+#ncdf_mvars <- c('gpppft','tran','npppft')
 ncdf_mvars <- c('tas','pr','rsds','mrro','mrso','evapotrans','gpp','ra','npp','rh','nbp','lai',
-                'evapotranspft','transpft','swepft','gpppft','npppft','tran','landCoverFrac')
+                'evapotranspft','transpft','snow_depthpft','gpppft','npppft','tran')
 #ncdf_mvars <- c('tas','pr','rsds','mrro','mrso','evapotrans')
 #ncdf_mvars <- c('gpp','ra','npp','rh','nbp','lai',
-#                'evapotranspft','transpft','swepft','gpppft','npppft','tran','landCoverFrac')
+#                'evapotranspft','transpft','snow_depthpft','gpppft','npppft','tran','landCoverFrac')
+#ncdf_mvars <- 'nbp' 
 #ncdf_mvars <- NULL 
 
 # nc file parameters
-mis_val  <- -99999
-nsites   <- 1548
-lon      <- 3.75
-lat      <- 2.5
-pftnames <- c('BARE','CITY','C3','C3crop','C4','C4crop','Dc_Bl','Dc_Nl','Ev_Bl','Ev_Nl')
-
-if(deg1){
-  #nsites <- 15417
-  nsites <- 15729
-  lon    <- 1
-  lat    <- 1  
-}
+mis_val   <- -99999
+nsites    <- 62220 
+lon       <- 0.5 
+lat       <- 0.5
+pftnames  <- c('BARE','CITY','C3','C3crop','C4','C4crop','Dc_Bl','Dc_Nl','Ev_Bl','Ev_Nl')
+#pftnames  <- c('BARE','CITY','C3')
 
 # specifiy a variable to process, this should be the filename not including the extension
 # - used to test whether the outputting is working correctly 
-var      <- NULL
+var       <- NULL
 
+# set variable for global attributes in netcdf files
+# institution and person (details and possible aliases are defined in functions_netcdf.R)
+# current options: ORNL_APW, UR_PCM 
+sdgvmuser <- 'UR_PCM'
+
+# project name
+project   <- 'TRENDYv8, 2019'
 
 
 ### Parse command line arguments   
@@ -104,6 +121,19 @@ if(length(commandArgs(T))>=1) {
   }
 }
 
+if(!annual)  ncdf_avars <- NULL
+if(!monthly) ncdf_mvars <- NULL
+
+if(deg1){
+  #nsites <- 15417
+  #nsites <- 15729
+  #nsites <- 15789
+  lon    <- 1
+  lat    <- 1  
+}
+
+if(is.null(outsyear)) outsyear <- sty
+if(is.null(outeyear)) outeyear <- sty + ny - 1
 
 
 ### Read in functions 
@@ -123,46 +153,56 @@ print(wd_list)
 if(!is.null(var)) {
   monthly <- daily <- annual <- F
   monthly <- grepl('monthly',var) 
-  daily   <- grepl('dailly',var)
+  daily   <- grepl('daily',var)
   annual  <- !(daily|monthly)
   pft     <- grepl('[A-Z]',var)
   wd      <- wd_list[1]  
   ifile   <- paste(var,'.dat',sep='')
 
   print(c(annual,monthly,daily,pft))
-  if(annual)       lapply(ifile,stitch_annual,grids,wd)
-  if(monthly&!pft) lapply(ifile,stitch_subannual,grids,wd,atr=12,ad=2,styear=sty,nyears=ny)
-  if(daily&!pft)   lapply(ifile,stitch_subannual,grids,wd,atr=360,ad=1,styear=sty,nyears=ny)
-  if(monthly&pft)  lapply(ifile,stitch_subannual,grids,wd,atr=12,ad=1,styear=sty,nyears=ny)
-  if(daily&pft)    lapply(ifile,stitch_subannual,grids,wd,atr=360,ad=1,styear=sty,nyears=ny)
+  if(annual)       lapply(ifile, stitch_annual,    grids, wd )
+  if(monthly&!pft) lapply(ifile, stitch_subannual, grids, wd, atr=12,  ad=2, styear=sty, nyears=ny )
+  if(daily&!pft)   lapply(ifile, stitch_subannual, grids, wd, atr=360, ad=1, styear=sty, nyears=ny )
+  if(monthly&pft)  lapply(ifile, stitch_subannual, grids, wd, atr=12,  ad=1, styear=sty, nyears=ny )
+  if(daily&pft)    lapply(ifile, stitch_subannual, grids, wd, atr=360, ad=1, styear=sty, nyears=ny )
  
   stich <- F
 }
- 
+
+
 # stich mp data
 if(stich) {
-  lapply(wd_list[pia],stich_sdgvm_mp_apply,
-         grids=grids,mc=T,
-         annual=annual,monthly=monthly,daily=daily,
-         mc.cores=cores,styear=sty,nyears=ny)
+  lapply(wd_list[pia], stich_sdgvm_mp_apply,
+         grids=grids, mc=mc,
+         annual=annual, monthly=monthly, daily=daily,
+         mc.cores=cores, styear=sty, nyears=ny )
 
-  # remove grid output now that combined files have been created
-  if(delete) {
-    for( wdc in wd_list[pia]) {
-      setwd(wdc)
-      system("for i in grid*; do mv $i/simulation.dat $i/simulation.txt; done")
-      system("for i in grid*; do mv $i/site_info.dat  $i/site_info.txt; done")
-      system("for i in grid*; do mv $i/diag.dat       $i/diag.txt; done")
-      system('for i in grid*; do for f in init*.dat; do mv $i/$f $i/"`basename "$f" .dat`.txt"; done; done')
-      system("rm ./grid*/*.dat")
-      system('for i in grid*; do for f in init*.txt; do mv $i/$f $i/"`basename "$f" .txt`.dat"; done; done')
-  }} 
 }
+print("finished stich_sdgvm_mp_apply")
+
+
+# remove grid output now that combined files have been created
+if(delete) {
+  for( wdc in wd_list[pia]) {
+    setwd(wdc)
+    system("for i in grid*; do mv $i/simulation.dat $i/simulation.txt; done")
+    system("for i in grid*; do mv $i/site_info.dat  $i/site_info.txt; done")
+    system("for i in grid*; do mv $i/diag.dat       $i/diag.txt; done")
+    system('for i in grid*; do for f in init*.dat; do mv $i/$f $i/"`basename "$f" .dat`.txt"; done; done')
+    system("rm ./grid*/*.dat")
+    system('for i in grid*; do for f in init*.txt; do mv $i/$f $i/"`basename "$f" .txt`.dat"; done; done')
+}} 
+
 
 # convert data to CMOR netcdf output
-if(netcdf) lapply(wd_list[pia],write_sdgvm_netcdf,
+outnyears <- outeyear - outsyear + 1
+if(netcdf) lapply(wd_list[pia], write_sdgvm_netcdf,
                   afiles=ncdf_avars,
                   mfiles=ncdf_mvars,
-                  mc=F,procs=cores,
-                  nsites=nsites,nyears=ny,styr=sty,lon=lon,lat=lat)
-  
+                  mc=T, procs=cores,
+                  nsites=nsites, nyears=outnyears, styr=sty, lon=lon, lat=lat,
+                  osyr=outsyear, sdgvmuser=sdgvmuser )
+
+
+
+### END ###  

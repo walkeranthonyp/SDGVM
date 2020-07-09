@@ -176,37 +176,51 @@
 *                                                                      *
 *            UNIX                DOS                                   *
 *                                                                      *
-*            ii(4)               ii(5)   for beginning of binary file  *
+*            ii(4)          PCM  jj(5)   for beginning of binary file  *
+*                                        records                       *
+*            ii(7)          PCM  jj(8)   for beginning of binary file  *
 *                                        records                       *
 *            recl = 728          recl = 730     for binary climate     *
 *            recl = 577          recl = 578     for text map           *
 *                                                                      *
 *----------------------------------------------------------------------*
       SUBROUTINE EX_CLIM(stinput,lat,lon,xlatf,xlatres,xlatresn,xlon0,
-     &xlonres,xlonresn,yr0,yrf,tmpv,humv,prcv,isite,year0,yearf,
+     &xlonres,xlonresn,yr0,yrf,xtmpv,xhumv,xprcv,isite,year0,yearf,
      &siteno,du,swrv,read_par)
 *----------------------------------------------------------------------*
       REAL*8 lat,lon,xlon0,xlatf,xlatres,xlonres,ans(12)
-      INTEGER*2 tmpv(500,12,31),humv(500,12,31),prcv(500,12,31)
+      REAL*8  xtmpv(500,12,31),xhumv(500,12,31),xprcv(500,12,31) !PCM
       REAL*8  swrv(500,12,31)
       INTEGER year,year0,yearf,nrec,ncol,ans2(1000),siteno,i,du
       INTEGER nyears,yr0,mnth,day,isite,yrf,blank,recl1,recl2
+      INTEGER no_days
+      INTEGER recl3                      !PCM
       INTEGER xlatresn,xlonresn,fno,read_par
-      CHARACTER ii(4),jj(5),fname4*1000
-      CHARACTER fname1*1000,fname2*1000,fname3*1000,stinput*1000,num*3
+      !CHARACTER ii(4),jj(5),fname4*1000 !PCM
+      CHARACTER ii*7,jj*8,fname4*1000 !PCM
+      CHARACTER fname1*1000,fname2*1000,fname3*1000,stinput*1000
+      CHARACTER num*15 !PCM
+      INTEGER*2 tmpv(500,12,31),humv(500,12,31),prcv(500,12,31) !PCM
+      REAL*8 TMP_MULT,PRC_MULT,HUM_MULT,PRC_MULT1
 
       IF (du.eq.1) THEN
-        recl1 = 730
+        !recl1 = 730  !PCM
+        recl1 = 7 + 4*360 !PCM 
         recl2 = 6*xlonresn
+        recl3 = 7 + 7*360 !PCM
       ELSE
-        recl1 = 728
+        !recl1 = 728  !PCM
+        recl1 = 7 + 4*360 + 1 !PCM
         recl2 = 6*xlonresn + 1
+        recl3 = 7 +  7*360 + 1 !PCM
       ENDIF
 
       nyears = yearf - year0 + 1
 
       nrec = int((xlatf - lat)/xlatres + 1.0d0)
       ncol = int((lon - xlon0)/xlonres + 1.0d0)
+C      write(*,*) 'nrec,ncol,xlatf,lat,xlatres,lon,xlon0,xlonres'
+C      write(*,*) nrec,ncol,xlatf,lat,xlatres,lon,xlon0,xlonres
 
       IF ((nrec.LE.xlatresn).AND.(ncol.LE.xlonresn)) THEN
 
@@ -214,20 +228,28 @@
       lon = xlon0 + xlonres/2.0 + real(ncol - 1)*xlonres
 
       fno = 90
+C      write(*,*) 'nrec,ncol,xlatf,lat,xlatres,lon,xlon0,xlonres in IF'
+C      write(*,*) nrec,ncol,xlatf,lat,xlatres,lon,xlon0,xlonres
 
       OPEN(fno+1,file=stinput(1:blank(stinput))//'/maskmap.dat',
      &ACCESS='DIRECT',RECL=recl2,FORM='formatted',STATUS='OLD')
 
-      READ(fno+1,'(96i6)',REC=nrec) (ans2(i),i=1,xlonresn)
+      !READ(fno+1,'(96i6)',REC=nrec) (ans2(i),i=1,xlonresn) !PCM
+      READ(fno+1,'(305i6)',REC=nrec) (ans2(i),i=1,xlonresn) !PCM
       CLOSE(fno+1)
       siteno = ans2(ncol)
+C      write(*,*) 'siteno after maskmap.dat read'
+C      write(*,*) siteno
 
       isite = 0
       IF (siteno.GT.0) THEN
 
         isite = 1
 
-        WRITE(num,'(i3.3)') (siteno-1)/100
+C PCM        WRITE(num,'(i3.3)') (siteno-1)/100
+C       PCM I kept the trailing zeroes, and I had no leading zeroes 
+C       PCM added trailing '.dat'
+        WRITE(num,'(i0,a4)')  100*((siteno-1)/100),'.dat'
         WRITE(fname1,'(100a)') (stinput(i:i),i=1,blank(stinput)),
      &'/tmp_',num
         WRITE(fname2,'(100a)') (stinput(i:i),i=1,blank(stinput)),
@@ -237,55 +259,73 @@
         WRITE(fname4,'(100a)') (stinput(i:i),i=1,blank(stinput)),
      &'/swr_',num
 
+C        write(*,*) 'siteno before mod'
+C        write(*,*) siteno
         siteno = mod(siteno-1,100) + 1
 
         OPEN(fno+1,file=fname1,access='direct',recl=recl1,
-     &form='unformatted',status='old')
+     &form='formatted',status='old')                         !PCM
         OPEN(fno+2,file=fname2,access='direct',recl=recl1,
-     &form='unformatted',status='old')
+     &form='formatted',status='old')                         !PCM
         OPEN(fno+3,file=fname3,access='direct',recl=recl1,
-     &form='unformatted',status='old')
-        OPEN(fno+4,file=fname4,access='direct',recl=recl1,
-     &form='unformatted',status='old')
+     &form='formatted',status='old')                         !PCM
+C         OPEN(fno+4,file=fname4,access='direct',recl=recl1, !PCM
+C     &form='unformatted',status='old')                      !PCM
+        OPEN(fno+4,file=fname4,access='direct',recl=recl3,   !PCM
+     &form='formatted',status='old')                         !PCM
 
         IF (du.eq.1) THEN
         DO year=yr0,yrf
-            READ(fno+1,REC=(siteno-1)*nyears+year-year0+1) jj,
+            READ(fno+1,1001,                     !PCM
+     & REC=(siteno-1)*nyears+year-year0+1) jj,
      &((tmpv(year-yr0+1,mnth,day),day=1,30),mnth=1,12)
-            READ(fno+2,REC=(siteno-1)*nyears+year-year0+1) jj,
+            READ(fno+2,1001,                     !PCM
+     & REC=(siteno-1)*nyears+year-year0+1) jj,
      &((humv(year-yr0+1,mnth,day),day=1,30),mnth=1,12)
-            READ(fno+3,REC=(siteno-1)*nyears+year-year0+1) jj,
+            READ(fno+3,1001,                     !PCM
+     & REC=(siteno-1)*nyears+year-year0+1) jj,
      &((prcv(year-yr0+1,mnth,day),day=1,30),mnth=1,12)
             if(read_par.eq.1) 
-     &READ(fno+3,REC=(siteno-1)*nyears+year-year0+1)
+     & READ(fno+4,1002,                          !PCM
+     & REC=(siteno-1)*nyears+year-year0+1)
      &jj, ((swrv(year-yr0+1,mnth,day),day=1,30),mnth=1,12)
-            DO mnth=1,12
-              DO day=1,30
-                prcv(year-yr0+1,mnth,day) = 
-     &int(real(prcv(year-yr0+1,mnth,day))/10.0 + 0.5)
-              ENDDO
-            ENDDO
+C            DO mnth=1,12
+C              DO day=1,30
+C                prcv(year-yr0+1,mnth,day) = 
+C     &int(real(prcv(year-yr0+1,mnth,day))/100.0 )   !PCM
+C     &int(real(prcv(year-yr0+1,mnth,day))/10.0 + 0.5) !PCM
+C              ENDDO
+C            ENDDO
           ENDDO
         ELSE
           DO year=yr0,yrf
-            READ(fno+1,REC=(siteno-1)*nyears+year-year0+1) ii,
+C            write(*,*) 'year,siteno,year0,nyears,yr0,yrf'
+C            write(*,*) year,siteno,year0,nyears,yr0,yrf
+C            write(*,*) '(siteno-1)*nyears+year-year0+1'
+C            write(*,*) (siteno-1)*nyears+year-year0+1
+            READ(fno+1,1001, !PCM
+     & REC=(siteno-1)*nyears+year-year0+1) ii,
      &((tmpv(year-yr0+1,mnth,day),day=1,30),mnth=1,12)
-            READ(fno+2,REC=(siteno-1)*nyears+year-year0+1) ii,
+1001        FORMAT(A7,360I4)                
+1002        FORMAT(A7,360F7.2)                
+            READ(fno+2,1001,                   !PCM
+     & REC=(siteno-1)*nyears+year-year0+1) ii,
      &((humv(year-yr0+1,mnth,day),day=1,30),mnth=1,12)
-            READ(fno+3,REC=(siteno-1)*nyears+year-year0+1) ii,
+            READ(fno+3,1001,                   !PCM
+     & REC=(siteno-1)*nyears+year-year0+1) ii,
      &((prcv(year-yr0+1,mnth,day),day=1,30),mnth=1,12)
             if(read_par.eq.1)
-     &READ(fno+3,REC=(siteno-1)*nyears+year-year0+1)
+     &READ(fno+4,1002,                       !PCM
+     & REC=(siteno-1)*nyears+year-year0+1)
      &ii, ((swrv(year-yr0+1,mnth,day),day=1,30),mnth=1,12)
-            DO mnth=1,12
-              DO day=1,30
-                prcv(year-yr0+1,mnth,day) = 
-     &int(real(prcv(year-yr0+1,mnth,day))/10.0 + 0.5)
-              ENDDO
-            ENDDO
+C PCM            DO mnth=1,12
+C PCM              DO day=1,30
+C PCM                prcv(year-yr0+1,mnth,day) = 
+C PCM  &int(real(prcv(year-yr0+1,mnth,day))/10.0 + 0.5) 
+C PCM              ENDDO
+C PCM            ENDDO
           ENDDO
         ENDIF
-
         CLOSE(fno+1)
         CLOSE(fno+2)
         CLOSE(fno+3)
@@ -303,6 +343,42 @@
         enddo
       enddo
 
+C   PCM added the following triple DO loop
+C     PCM : Each of these 3 variables
+C           are required to be passed to sdgvm0 in units of
+C           0.01 oC, 0.1 mm, 0.01 % hum
+C           They are read as:
+C           0.1 oC, 0.01 mm, 0.1 % hum
+C     The following scalars convert from read units to sdgvm0 expected units
+      TMP_MULT = 10.0                         
+      HUM_MULT = 10.0
+      PRC_MULT = 1/10.0 
+      DO year=year0,yearf
+       DO mnth=1,12
+        DO day=1,no_days(year,mnth,0)
+         IF ((year.LE.yrf).AND.(year.GE.yr0)) THEN
+          xtmpv(year-yr0+1,mnth,day)= tmpv(year-yr0+1,mnth,day)*TMP_MULT
+          xprcv(year-yr0+1,mnth,day)= prcv(year-yr0+1,mnth,day)*PRC_MULT
+          xhumv(year-yr0+1,mnth,day)= humv(year-yr0+1,mnth,day)*HUM_MULT
+         ENDIF
+        ENDDO
+      ENDDO
+      ENDDO
+
+C PCM2      WRITE(*,*) '00000000'
+C PCM2      WRITE(*,*) 'TEMPERATURE (deg C)'
+C PCM2      DO mnth=1,12
+C PCM2        WRITE(*,'(30F5.1)') xtmpv(1,mnth,1:30)/TMP_MULT/TMP_MULT
+C PCM2      ENDDO
+C PCM2      WRITE(*,*) 'PRECIP/DAY'
+C PCM2      DO mnth=1,12
+C PCM2        WRITE(*,'(30F5.2)') xprcv(1,mnth,1:30)/PRC_MULT
+C PCM2      ENDDO
+C PCM2      WRITE(*,*) 'HUMIDITY (%)'
+C PCM2      DO mnth=1,12
+C PCM2        WRITE(*,'(30F5.1)') xhumv(1,mnth,1:30)/HUM_MULT/HUM_MULT 
+C PCM2      ENDDO
+C PCM2      WRITE(*,*) '111111111'
 
       RETURN
       END
@@ -883,9 +959,9 @@
 *----------------------------------------------------------------------*
       INCLUDE 'array_dims.inc'
       REAL*8 lat,lon,lon0,latf,latr,lonr,xlat,xlon
-      INTEGER i,n_fields,n,j,du,latn,lonn,blank,row,col,recn,kode
+      INTEGER i,n_fields4000,n,j,du,latn,lonn,blank,row,col,recn,kode
       INTEGER luse(maxyrs),yr0,yrf,rep,years(1000),lu(1000),nrecl
-      CHARACTER fname1*1000,st1*1000
+      CHARACTER fname1*1000,st1*4000
 
       OPEN(99,FILE=fname1(1:blank(fname1))//'/readme.dat')
       READ(99,*)
@@ -898,8 +974,8 @@
       READ(99,'(A)') st1
       CLOSE(99)
 
-      n = n_fields(st1)
-      CALL ST2ARR(st1,years,1000,n)
+      n = n_fields4000(st1)
+      CALL ST2ARR4000(st1,years,4000,n)
 
       IF (du.eq.1) THEN
         nrecl = 16+n*3
@@ -1042,9 +1118,11 @@
       REAL*8 ftprop(maxnft),rrow,rcol,xx(4,4),xnorm,ynorm,co2const
       INTEGER i,n_fields,n,j,du,latn,lonn,blank,row,col,recn,k,x,nft,ift
       INTEGER ii,jj,stcmp,indx(4,4),years(1000),nrecl,yr0a,yrfa
-      INTEGER classes(1000),nclasses,kode,spinl
+      INTEGER classes(1000),nclasses,kode,spinl,yr_offset
       INTEGER ij,ij1,j1
       CHARACTER fname1*1000,st1*1000,st2*1000,in2st*1000,st3*1000
+      CHARACTER st4*4000
+      INTEGER n_fields4000
       LOGICAL l_lu,year0set
 
 *----------------------------------------------------------------------*
@@ -1074,9 +1152,9 @@
       READ(99,*)
       READ(99,*) latn,lonn
       READ(99,*)
-      READ(99,'(A)') st1
-      n = n_fields(st1)
-      CALL ST2ARR(st1,years,1000,n)
+      READ(99,'(A)') st4
+      n = n_fields4000(st4)
+      CALL ST2ARR4000(st4,years,1000,n)
       READ(99,*)
       READ(99,'(A)') st1
       CLOSE(99)
@@ -1090,17 +1168,21 @@
         nrecl = 4
       ENDIF
 
+      yr_offset = 0 
       IF ((n.GT.1).AND.(yr0a.LT.years(1))) THEN
-        WRITE(*,'('' PROGRAM TERMINATED'')')
         WRITE(*,*) 'Cannot start running in year',yr0a,
-     &        ' since landuse map begin in ',years(1),
-     &        '. Need to reduce spin length. OR:'
-        WRITE(*,*) 'If this error message is telling you that
+     &' since landuse map begins in ',years(1)
+        WRITE(*,*) 'The first year of land use data
+     &will be used and the first year of CO2 data will be used in',yr0a,
+     &'. This has the potential to uncouple the land use year from the
+     &CO2 year if their datasets start in different years.' 
+        WRITE(*,*) 'If this message is telling you that
      &the simulation was requested to start in year 1, then
-     &you have requested a spin only with co2const < 0.
-     &This option can only be used with land-use specified in the 
-     &input.dat file'
-        STOP
+     &you have requested a spin only with co2const < 0.'
+        WRITE(*,*) 'Alternatively you have requested a spin and a run
+     &proper and land use and CO2 will be out of sync with climate.'  
+        yr_offset = years(1) - yr0a 
+        !STOP
       ENDIF
 
 c     look for the first year
@@ -1118,7 +1200,7 @@ c     look for the first year
  
       j=1
  10   CONTINUE
-      IF ((j.LT.n).AND.(years(j).LT.yr0a)) THEN
+      IF ((j.LT.n).AND.(years(j)-yr_offset.LT.yr0a)) THEN
          j = j + 1
          GOTO 10
       ENDIF
@@ -1136,10 +1218,11 @@ c     look for the first year
 *----------------------------------------------------------------------*
 
       DO i=1,yrfa-yr0a+1
-        IF ((i.EQ.1).OR.((i+yr0a-1).EQ.years(j))) THEN
-          !print*, j, years(j)
+        IF ((i.EQ.1).OR.((i+yr0a-1).EQ.years(j)-yr_offset)) THEN
+          !print*, j, years(j), i, years(j) - yr_offset
           st2=in2st(years(j))
           CALL STRIPB(st2)
+          !print*, st2(1:4) 
           j=j+1
 
           DO k=1,nclasses
@@ -1225,12 +1308,12 @@ c
       !specified in input dataset
       IF ((n-j1+1).ne.1) THEN
         print*, 'Linear interpolation of dynamic Land-Cover fractions'
-        print*, n,j,n-j+1
-        DO i=1,years(n)-yr0a
-          IF ( (i.EQ.1).OR.((i+yr0a-1).EQ.years(j1)) ) THEN
+        print*, n,j1,n-j1+1
+        DO i=1,years(n)-yr0a-yr_offset
+          IF ( (i.EQ.1).OR.((i+yr0a-1).EQ.(years(j1)-yr_offset)) ) THEN
             !print*, j, years(j1), years(j1+1)
             ij  = i
-            ij1 = ij + years(j1+1) - years(j1) 
+            ij1 = ij + years(j1+1) - years(j1)  
             j1  = j1 + 1
             !print*, i,j1,ij,ij1
           ELSE
@@ -1244,6 +1327,7 @@ c
       !      endif 
             ENDDO
           ENDIF
+          !write(*,'(I4,12F8.2)') yr0a+i-1, cluse(1:12,i)  
         ENDDO
       ENDIF
 
