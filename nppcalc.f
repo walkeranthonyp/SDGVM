@@ -822,16 +822,12 @@
 
           !C3/C4 if
           IF (c3.EQ.1) THEN
-c            CALL ASSVMAX(tpav,tppcv,cs,tpgsv,oi,ca,vmx,
-c     &rh,kg,ko,kc,tau,rd,ga,t,p,gs_func,g0,g1,dv,i)
             CALL ASSVMAX(tpav,oi,ca,vmx,
      &rh,kg,ko,kc,tau,rd,ga,t,p,gs_func,g0,g1,dv,i)
 
             ! - 0 no TPU or collatz smoothing, 1 TPU no collatz smoothing, 2 no TPU with collatz smoothing, 3 both TPU and collatz smoothing, 
             !if(i.eq.1) print*, tpu_collatz
             IF((tpu_collatz.EQ.1).OR.(tpu_collatz.EQ.3)) THEN
-c              CALL ASSTPU(tpap,tppcp,tpgsp,oi,ca,rh,kg,tau,rd,ga,t,p,
-c     &vmx,gs_func,g0,g1,dv,i)
               CALL ASSTPU(tpap,oi,ca,rh,kg,tau,rd,ga,t,p,
      &vmx,gs_func,g0,g1,dv,i)
             ELSE
@@ -841,13 +837,9 @@ c     &vmx,gs_func,g0,g1,dv,i)
 
             !light or shade leaves
             IF (fshade.GT.0.01d0) THEN
-c              CALL ASSJ(tpaj,tppcj,tpgsj,oi,ca,rh,kg,tau,rd,ga,t,p,
-c     &jshade,gs_func,g0,g1,dv,i)
               CALL ASSJ(tpaj,oi,ca,rh,kg,tau,rd,ga,t,p,
      &jshade,gs_func,g0,g1,dv,i)
 
-c              CALL LIMITATIONPROCESS(tpav,tppcv,tpgsv,tpaj,tppcj,
-c     &tpgsj,tpap,tppcp,tpgsp,ashade,pcshade,gsshade)
               CALL LIMITATIONPROCESS(tpav,tpaj,tpap,ashade,tpu_collatz)
               ! convert to net assimilation rate
               ashade  = ashade - rd*1.0e6 
@@ -862,13 +854,9 @@ c     &tpgsj,tpap,tppcp,tpgsp,ashade,pcshade,gsshade)
             ENDIF
 
             IF (fsunlit.GT.0.01d0) THEN
-c              CALL ASSJ(tpaj,tppcj,tpgsj,oi,ca,rh,kg,tau,rd,ga,t,p,
-c     &jsunlit,gs_func,g0,g1,dv,i)
               CALL ASSJ(tpaj,oi,ca,rh,kg,tau,rd,ga,t,p,
      &jsunlit,gs_func,g0,g1,dv,i)
 
-c              CALL LIMITATIONPROCESS(tpav,tppcv,tpgsv,tpaj,tppcj,
-c     &tpgsj,tpap,tppcp,tpgsp,asunlit,pcsunlit,gssunlit)
               CALL LIMITATIONPROCESS(tpav,tpaj,tpap,asunlit,tpu_collatz)
               ! convert to net assimilation rate
               asunlit  = asunlit - rd*1.0e6 
@@ -1027,7 +1015,7 @@ c     &gs_func,g0,g1,dv,i)
       step = 1.0d0
       a = 0.0d0
       cs = ca - a*1.0e-6*p/ga
-      gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+      gs =  g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
 
       ci = cs - a*1.0e-6*p/gs
       gam = 1.0d0 - 0.5d0*oi/tau/ci
@@ -1041,7 +1029,8 @@ c     &gs_func,g0,g1,dv,i)
 50    CONTINUE
         a = a + step
         cs = ca - a*1.0e-6*p/ga
-        gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+        gs =  g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
+
         ci = cs - a*1.0e-6*p/gs
         gam = 1.0d0 - 0.5d0*oi/tau/ci
         faf = a - (gam*vmx*ci/(ci + kc*(1.0d0 + oi/ko)) -
@@ -1056,14 +1045,14 @@ c     &gs_func,g0,g1,dv,i)
 
       IF (af.GT.100d0) THEN
         a = 0.0d0
-c        cs = ca - a*1.0e-6*p/ga
-c        gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
-c        ci = cs - a*1.0e-6*p/gs
-c        gam = 1.0d0 - 0.5d0*oi/tau/ci
+        cs = ca - a*1.0e-6*p/ga
+        gs =  g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
+        ci = cs - a*1.0e-6*p/gs
+        gam = 1.0d0 - 0.5d0*oi/tau/ci
       ELSE
         a = (a0 + af)/2.0d0
         cs = ca - a*1.0e-6*p/ga
-        gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+        gs =  g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
         ci = cs - a*1.0e-6*p/gs
         gam = 1.0d0 - 0.5d0*oi/tau/ci
         fa = a - (gam*vmx*ci/(ci + kc*(1.0d0 + oi/ko)) -
@@ -1090,14 +1079,12 @@ c        gam = 1.0d0 - 0.5d0*oi/tau/ci
 
       ENDIF
 
-c      !if(i.eq.1) print*, 'a =',0.0,'fa =',fa00,'assim=',a
-c      cs = ca - a*1.0e-6*p/ga
-c      gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
-c      ci = cs - a*1.0e-6*p/gs
-c      gam = 1.0d0 - 0.5d0*oi/tau/ci
-
-      ! return gross assimulation rate (net of photorespiration)
-      a   = a + rd*1.0e6 
+        cs = ca - a*1.0e-6*p/ga
+        gs =  g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
+        ci = cs - a*1.0e-6*p/gs
+        gam = 1.0d0 - 0.5d0*oi/tau/ci
+*      print'(6f10.3)',a,fa0,cs,gs,ci,gam
+*      print*
 
       RETURN
       END
@@ -1131,7 +1118,7 @@ c     &dv,i)
       step = 1.0d0
       a = 0.0d0
       cs = ca - a*1.0e-6*p/ga
-      gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+      gs =  g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
       ci = cs - a*1.0e-6*p/gs
       gam = 1.0d0 - 0.5d0*oi/tau/ci
       fa0 = a - (gam*j*ci/4.0d0/(ci + oi/tau) -
@@ -1144,7 +1131,7 @@ c     &dv,i)
 50    CONTINUE
         a = a + step
         cs = ca - a*1.0e-6*p/ga
-        gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+        gs =  g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
         ci = cs - a*1.0e-6*p/gs
         gam = 1.0d0 - 0.5d0*oi/tau/ci
         faf = a - (gam*j*ci/4.0d0/(ci + oi/tau) -
@@ -1160,15 +1147,15 @@ c     &dv,i)
 
       IF (af.GT.100d0) THEN
         a = 0.0d0
-c        cs = ca - a*1.0e-6*p/ga
-c        gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
-c        ci = cs - a*1.0e-6*p/gs
-c        gam = 1.0d0 - 0.5d0*oi/tau/ci
+        cs = ca - a*1.0e-6*p/ga
+        gs =  g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
+        ci = cs - a*1.0e-6*p/gs
+        gam = 1.0d0 - 0.5d0*oi/tau/ci
       ELSE
 
         a = (a0 + af)/2.0d0
         cs = ca - a*1.0e-6*p/ga
-        gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+        gs =  g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
         ci = cs - a*1.0e-6*p/gs
         gam = 1.0d0 - 0.5d0*oi/tau/ci
         fa = a - (gam*j*ci/4.0d0/(ci + oi/tau) -
@@ -1197,13 +1184,10 @@ c        gam = 1.0d0 - 0.5d0*oi/tau/ci
 
       !if(i.eq.1) print*, 'a =',0.0,'fa =',fa00,'assim=',a
  
-c      cs = ca - a*1.0e-6*p/ga
-c      gs =  GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
-c      ci = cs - a*1.0e-6*p/gs
-c      gam = 1.0d0 - 0.5d0*oi/tau/ci
-
-      ! return gross assimulation rate (net of photorespiration)
-      a   = a + rd*1.0e6 
+      cs = ca - a*1.0e-6*p/ga
+      gs =  g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
+      ci = cs - a*1.0e-6*p/gs
+      gam = 1.0d0 - 0.5d0*oi/tau/ci
 
       RETURN
       END
@@ -1337,7 +1321,7 @@ c      gam = 1.0d0 - 0.5d0*oi/tau/ci
       INTEGER gs_func,i
 
       cs  = ca - a*1.0e-6*p/ga
-      gs  = GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+      gs  = g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
       ci  = cs - a*1.0e-6*p/gs
       gam = 1.0d0 - gstar/ci
       fassv = (gam*vmx*ci/(ci + km) - rd)*1.0e6
@@ -1358,7 +1342,7 @@ c      gam = 1.0d0 - 0.5d0*oi/tau/ci
       INTEGER gs_func,i
 
       cs  = ca - a*1.0e-6*p/ga
-      gs  = GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+      gs  = g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
       ci  = cs - a*1.0e-6*p/gs
       gam = 1.0d0 - gstar/ci
       fassj = (gam*j*ci/4.0d0/(ci + 2*gstar) - rd)*1.0e6
@@ -1373,18 +1357,18 @@ c      gam = 1.0d0 - 0.5d0*oi/tau/ci
 *    assimilations calculations                                        *
 *----------------------------------------------------------------------*
 
-      FUNCTION GS_LEAF(g0,g1,a,dv,t,cs,gs_func)
+      FUNCTION GS_LEAF(g1,a,dv,t,cs,gs_func)
 
       IMPLICIT NONE
 
       REAL*8 :: gs_leaf,gs_wood,gs_med
-      REAL*8 :: g0,g1,a,dv,t,cs
+      REAL*8 :: g1,a,dv,t,cs
       INTEGER:: gs_func
 
       if(gs_func.eq.0) then
-        gs_leaf = GS_WOOD(g0,a,dv,t,cs) 
+        gs_leaf = GS_WOOD(a,dv,t,cs) 
       elseif(gs_func.eq.1) then
-        gs_leaf = GS_MED(g0,a,dv,g1,cs) 
+        gs_leaf = GS_MED(a,dv,g1,cs) 
       else
         print*, 'No gs function defined. STOPPING.'
         print*, 'gs function:',gs_func
@@ -1398,11 +1382,11 @@ c      gam = 1.0d0 - 0.5d0*oi/tau/ci
 *    assimilations calculations                                        *
 *----------------------------------------------------------------------*
       
-      FUNCTION GS_WOOD(g0,a,dv,t,cs)
+      FUNCTION GS_WOOD(a,dv,t,cs)
 
       IMPLICIT NONE
 
-      real*8 :: gs_wood,g0,a,dv,t,cs
+      real*8 :: gs_wood,a,dv,t,cs
       real*8 :: x
       
       x = 3.0d0 + 0.2d0*t
@@ -1410,20 +1394,20 @@ c      gam = 1.0d0 - 0.5d0*oi/tau/ci
 
 !      gs = gsmin + (x*a/(1.0d0 + dv/y)/(cs*10.0d0 - 
 !     &1.54d0*t))*kg
-      gs_wood = g0 + (x*a/(1.0d0 + dv/1.5d0)/(cs*10.0d0 - 
+      gs_wood = (x*a/(1.0d0 + dv/1.5d0)/(cs*10.0d0 - 
      &1.54d0*t))
       
       END
 
 *----------------------------------------------------------------------*
 
-      FUNCTION GS_MED(g0,a,dv,g1,cs)
+      FUNCTION GS_MED(a,dv,g1,cs)
 
       IMPLICIT NONE
 
-      real*8 :: gs_med,g0,a,dv,g1,cs
+      real*8 :: gs_med,a,dv,g1,cs
       
-      gs_med = g0 + (g1/(1.0d0 + dv**0.5d0))*(a/(cs/0.1013d0))
+      gs_med = (1.0d0 + g1/(dv**0.5d0))*(a/(cs/0.1013d0))
       
       END
 
@@ -1570,7 +1554,7 @@ c      gam = 1.0d0 - 0.5d0*oi/tau/ci
       ca = 38   ! assumed value used in Woodward 1994
       t  = 25.d0 ! temperature - Woodward 1994 used Amax at optimum temp, for now assumed at 25oC
 
-      gs =  GS_LEAF(g0,g1,amx,dv,t,ca,gs_func)
+      gs =  g0 + GS_LEAF(g1,amx,dv,t,ca,gs_func)
       ci = ca - amx*0.101325/gs 
      
       CALL FARQ_PARS(t,kc,ko,tau,alpha,farq_pars_func)
@@ -1741,7 +1725,7 @@ c      if(i.eq.1) print'(3f14.8)', vcmax_maire,ci,light
       step = 1.0d0
       a    = 0.0d0
       cs   = ca - a*1.0e-6*p/ga
-      gs   = GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+      gs   = g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
       ci   = cs - a*1.0e-6*p/gs
       fa0  = a - c4_jc(ci,p,rd,kt)
       a0   = a
@@ -1750,7 +1734,7 @@ c      if(i.eq.1) print'(3f14.8)', vcmax_maire,ci,light
 50    CONTINUE
         a   = a + step
         cs  = ca - a*1.0e-6*p/ga
-        gs  = GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+        gs  = g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
         ci  = cs - a*1.0e-6*p/gs
         faf = a - c4_jc(ci,p,rd,kt)
         !print*, 'C4 solv loop:',ca,cs,ci,ga,gs,a,faf,p,rd
@@ -1765,12 +1749,12 @@ c      if(i.eq.1) print'(3f14.8)', vcmax_maire,ci,light
         jc = 1000.0d0
         !print*, 'jc > maxa'
         !cs = ca - a*1.0e-6*p/ga
-        !gs = GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+        !gs = g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
         !ci = cs - a*1.0e-6*p/gs
       ELSE
         a  = (a0 + af)/2.0d0
         cs = ca - a*1.0e-6*p/ga
-        gs = GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+        gs = g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
         ci = cs - a*1.0e-6*p/gs
         fa = a - c4_jc(ci,p,rd,kt)
 
@@ -1802,7 +1786,7 @@ c      if(i.eq.1) print'(3f14.8)', vcmax_maire,ci,light
 
       ! calculate gs and ci from final a
       cs = ca - a*1.0e-6*p/ga
-      gs = GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+      gs = g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
       ci = cs - a*1.0e-6*p/gs
 
       RETURN
@@ -1850,7 +1834,7 @@ c      if(i.eq.1) print'(3f14.8)', vcmax_maire,ci,light
       step = 1.0d0
       a    = 0.0d0
       cs   = ca - a*1.0e-6*p/ga
-      gs   = GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+      gs   = g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
       ci   = cs - a*1.0e-6*p/gs
       faf  = a - c4_colim(ci,p,rd,alpha,q,vmax,kt)
       a0   = a
@@ -1860,7 +1844,7 @@ c      if(i.eq.1) print'(3f14.8)', vcmax_maire,ci,light
         !print*, 'C4 solv loop:',ca,cs,ci,ga,gs,a,faf,vmax,rd
         a   = a + step
         cs  = ca - a*1.0e-6*p/ga
-        gs  = GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+        gs  = g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
         ci  = cs - a*1.0e-6*p/gs
         faf = a - c4_colim(ci,p,rd,alpha,q,vmax,kt)
       !IF ((faf.LT.0.0d0).and.(a.le.maxa+1)) THEN
@@ -1878,12 +1862,12 @@ c      if(i.eq.1) print'(3f14.8)', vcmax_maire,ci,light
         print*, 'FORTRAN STOP'
         stop
         !cs = ca - a*1.0e-6*p/ga
-        !gs = GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+        !gs = g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
         !ci = cs - a*1.0e-6*p/gs
       ELSE
         a  = (a0 + af)/2.0d0
         cs = ca - a*1.0e-6*p/ga
-        gs = GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+        gs = g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
         ci = cs - a*1.0e-6*p/gs
         fa = a - c4_colim(ci,p,rd,alpha,q,vmax,kt)
 
@@ -1915,7 +1899,7 @@ c      if(i.eq.1) print'(3f14.8)', vcmax_maire,ci,light
 
       ! calculate gs and ci from final a
       cs = ca - a*1.0e-6*p/ga
-      gs = GS_LEAF(g0,g1,a,dv,t,cs,gs_func) * kg
+      gs = g0 + GS_LEAF(g1,a,dv,t,cs,gs_func) * kg
       ci = cs - a*1.0e-6*p/gs
 
       RETURN
