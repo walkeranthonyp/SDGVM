@@ -1,46 +1,46 @@
 #!/bin/bash
 
 # This script is designed to copy a template SDGVM directory into an actual run directory
-# script can be run by the user to create a single SDGVM run directory or, more commonly, called from the script 'setup_SDGVM_project.bs' to set up multiple runs within a project
-# the script takes the model project directory (pre-existing) as first argument and run directory (will be created) as second argument
+# must be called from the script 'setup_SDGVM_project.bs' to set up multiple runs within a project
 # the script renames the directories specified in the run and submit scripts
 # once a run is setup the only file that needs editing is the input file (input*.dat)
 
 # Arguments:
-# $1 - HOME directory (required)
-# $2 - project name (required)
-# $3 - run name (required)
+# $1 - run name (required) -- relative to SDGVM_PDIR/SDGVM_PROJECT
+RUN=$1
 
-# directories 
-# relative to root
-HOME=$1
-# relative to HOME
-PROJECTS_DIR=/run/
-DATA=/input_data
-MOD=/src/sdgvm
-# relative to MOD
-CPRUN=/blank_runs/global_mp_1deg
-# relative to PROJECTS_DIR
-PROJECT=$2
-# relative to PROJECT
-RUN=$3
 
-# copy blank run from:
-CPDIR=$HOME$MOD$CPRUN
-# to:
-RUNDIR=$HOME$PROJECTS_DIR$PROJECT/$RUN/
+# Run directory to copy files into:
+RUNDIR=$SDGVM_PDIR/$SDGVM_PROJECT/$RUN/
+
 
 # set up run directories
 mkdir $RUNDIR
 mkdir $RUNDIR/logs
 
-# copy template files
-cd $CPDIR
-cp *param* $RUNDIR
-cp *.bs    $RUNDIR
-cp *.pbs   $RUNDIR
 
-# select and copy template input file
+# copy cleaning file
+cp ./project_tools/clean.bs $RUNDIR 
+
+
+cd ../templates/
+# copy template submit scripts 
+cp ./submit_scripts/*.${SDGVM_BATCHPROC} $RUNDIR
+
+
+# copy template run scripts
+RUNF=run_SDGVM.bs
+#echo "Run file: " $RUNF
+cp ./run_scripts/$RUNF                 ${RUNDIR}$DEFTRUN
+cp ./run_scripts/run_postprocessing.bs $RUNDIR
+
+
+# run sites script
+source ./sites/sites_${SDGVM_SITESCORES}.bs 
+
+
+# select and copy template input and param files
+cd ./$SDGVM_CPRUN
 DEFTIN=input_global.dat
 SPECIN=`ls input* | grep $RUN`
 if [ ! -z $SPECIN ]; then 
@@ -49,26 +49,47 @@ else
  INPUT=$DEFTIN 
 fi
 echo "Input file: " $INPUT
-cp $INPUT $RUNDIR
+cp $INPUT  $RUNDIR
+cp *param* $RUNDIR
+
 
 # modify run files
-sed -i "s@#RUNDIR#@$RUNDIR@"   ${RUNDIR}submit*.pbs
-sed -i "s@#PROJECT#@$PROJECT@" ${RUNDIR}submit*.pbs
-sed -i "s@#SIM#@$RUN@"         ${RUNDIR}submit*.pbs
+cd ${RUNDIR}
+echo "Sites: ${SDGVM_SITES}"
+echo "Sites on each processor: ${SDGVM_N_SITES[*]}"
+# submit script
+sed -i "s@#RUNDIR#@$RUNDIR@"                   submit*.${SDGVM_BATCHPROC}
+sed -i "s@#PROJECT#@$SDGVM_PROJECT@"           submit*.${SDGVM_BATCHPROC}
+sed -i "s@#SIM#@$RUN@"                         submit*.${SDGVM_BATCHPROC}
+sed -i "s/#EMAIL#/$SDGVM_USER_EMAIL/"          submit*.${SDGVM_BATCHPROC}
+sed -i "s@#ACCOUNT#@$SDGVM_USER_ACCOUNT@"      submit*.${SDGVM_BATCHPROC}
+sed -i "s@#QUEUE#@$SDGVM_USER_QUEUE@"          submit*.${SDGVM_BATCHPROC}
+sed -i "s@#PARTITION#@$SDGVM_USER_PARTITION@"  submit*.${SDGVM_BATCHPROC}
+sed -i "s@#NODES#@$SDGVM_NODES@"               submit*.${SDGVM_BATCHPROC}
+sed -i "s@#NP#@$SDGVM_NP@"                     submit*.${SDGVM_BATCHPROC}
 
-sed -i "s@#DATA#@$DATA@"       ${RUNDIR}$INPUT
-sed -i "s@#HOME#@$HOME@"       ${RUNDIR}$INPUT
+# SDGVM run script (called by submit script)
+sed -i "s@#SITES#@$SDGVM_SITES@"               run_SDGVM.bs
+sed -i "s@#N_SITES#@${SDGVM_N_SITES[*]}@"      run_SDGVM.bs
+sed -i "s@#HOME#@$SDGVM_HOME@"                 run_SDGVM.bs
+sed -i "s@#MOD#@$SDGVM_MOD@"                   run_SDGVM.bs
+sed -i "s@#DATA#@$SDGVM_DATA@"                 run_SDGVM.bs
+sed -i "s@#INPUT#@$INPUT@"                     run_SDGVM.bs
+sed -i "s@#SPIN#@$SDGVM_SPIN@"                 run_SDGVM.bs
 
-sed -i "s@#HOME#@$HOME@"       ${RUNDIR}run_SDGVM.bs
-sed -i "s@#MOD#@$MOD@"         ${RUNDIR}run_SDGVM.bs
-sed -i "s@#DATA#@$DATA@"       ${RUNDIR}run_SDGVM.bs
-sed -i "s@#INPUT#@$INPUT@"     ${RUNDIR}run_SDGVM.bs
+# SDGVM input file (commandline argument to SDGVM in run file, configures model run)
+sed -i "s@#DATA#@$SDGVM_DATA@"                 $INPUT
+sed -i "s@#HOME#@$SDGVM_HOME@"                 $INPUT
 
-sed -i "s@#HOME#@$HOME@"                        ${RUNDIR}run_postprocessing.bs
-sed -i "s@#MOD#@$MOD@"                          ${RUNDIR}run_postprocessing.bs
-sed -i "s@#DIR#@$HOME$PROJECT_DIR@"             ${RUNDIR}run_postprocessing.bs
-sed -i "s@#PDIR#@$HOME$PROJECTS_DIR$PROJECT@"   ${RUNDIR}run_postprocessing.bs
-sed -i "s@#SIM#@$RUN@"                          ${RUNDIR}run_postprocessing.bs
+# postprocessing script (called by submit script after completion of SDGVM run file execution)
+sed -i "s@#HOME#@$SDGVM_HOME@"                 run_postprocessing.bs
+sed -i "s@#MOD#@$SDGVM_MOD@"                   run_postprocessing.bs
+sed -i "s@#DIR#@$SDGVM_PDIR@"                  run_postprocessing.bs
+sed -i "s@#PDIR#@$SDGVM_PDIR$SDGVM_PROJECT@"   run_postprocessing.bs
+sed -i "s@#SIM#@$RUN@"                         run_postprocessing.bs
+sed -i "s@#SDGVMUSER#@$SDGVM_USER@"            run_postprocessing.bs
+sed -i "s@#TSITES#@$SDGVM_SITES_TOTAL@"        run_postprocessing.bs
 
 
- 
+
+### END ### 

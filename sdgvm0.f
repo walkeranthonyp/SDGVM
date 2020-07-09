@@ -154,6 +154,7 @@
       REAL*8 zsumadp(360,maxnft),zstemfr(maxnft),av_hgt(maxnft),max_hgt
       INTEGER zbb(maxnft),zbbgs(maxnft),zdsbb(maxnft)
       INTEGER hi,xi,gs_func
+      INTEGER PHASE !PCM
 
 *----------------------------------------------------------------------*
 * Read input filename.                                                 *
@@ -297,13 +298,22 @@
 
       READ(98,'(A)') st1
       ii = n_fields(st1) 
+C      WRITE(*,*) '0000' 
+C      WRITE(*,*) st1
+C      WRITE(*,*) '0000' 
+C      WRITE(*,*) stinput
       CALL STRIPBS(st1,stinput)
-      !st1 = stinput
+      st1 = stinput
       
       met_seq = .FALSE.
       IF(ii.gt.1) THEN
         st3 = 'seq'
+C        WRITE(*,*) '1111' 
+C        WRITE(*,*) st1
+C        WRITE(*,*) 'aaaa' 
         CALL STRIPBS(st1,st2)
+C        WRITE(*,*) st2
+C        WRITE(*,*) 'bbbb' 
         IF (stcmp(st2,st3).EQ.1) THEN
           met_seq = .TRUE.
         ELSE
@@ -819,13 +829,18 @@
       yr0a = yr0
       yrfa = yrf
       year0set = .TRUE.
-      if( (co2const.lt.0.0) .and. (spinl.gt.0) ) then 
+C PCM changed the following line for TRENDY S4-S6
+      if( (co2const.lt.0.0) .and. (spinl.gt.0) ) then !For TRENDY S1-S3 
+C PCM      if( spinl.gt.0 ) then  !For TRENDY S4-S6
         if (spinl.lt.nyears) then
           yr0a = yr0 - spinl
         else
           year0set = .FALSE.
-          yr0a = 1
-          yrfa = spinl
+C PCM changed the following two lines for TRENDY S4-S6
+          yr0a = 1     !For TRENDY S1-S3
+          yrfa = spinl !For TRENDY S1-S3 
+C          yr0a = 1700 !For TRENDY S4-S6 
+C          yrfa = 2018 !For TRENDY S4-S6 
         endif
       endif
 
@@ -836,14 +851,20 @@
         yearind(i) = i
       ENDDO
       idum = 1
+      PHASE = 0 !PCM 0-year offset for TRENDY 2018 S1-S3
+C      PHASE = 1 !PCM 1-year offset for TRENDY 2018 S4-S6
       DO i=1,nyears
         IF (i.LE.spinl) THEN
           IF (crand) THEN
-            IF ((mod(i-1,cycle).EQ.0).AND.(i.GT.2))
+C PCM            IF ((mod(i-1,cycle).EQ.0).AND.(i.GT.2))
+C PCM     & CALL RANDOMV(yearind,1,cycle,idum)
+            IF ((mod(i-1,cycle).EQ.0)) 
      & CALL RANDOMV(yearind,1,cycle,idum)
             yearv(i) = yearind(mod(i-1,cycle)+1) + yr0s - 1
           ELSE
-            yearv(i) = mod(i-1,cycle) + yr0s
+C PCM  changed the following line for TRENDY 2018 S4-S6
+            yearv(i) = mod(i-1,cycle) + yr0s !For TRENDY S1-S3
+C PCM       yearv(i) = mod(i-1+PHASE,cycle) + yr0s !For TRENDY S4-S6
           ENDIF
           met_yearv(i) = yearv(i)
         ELSE
@@ -1966,6 +1987,19 @@ c CLOSE added by Ghislain 15/12/03
         CALL EX_CLIM(st2,lat,lon,xlatf,xlatres,xlatresn,xlon0,xlonres,
      &xlonresn,yr0,yrf,xtmpv,xhumv,xprcv,isite,xyear0,xyearf,
      &siteno,du,xswrv,read_par)
+        if(siteno.NE.0) THEN !PCM
+          l_clim = .TRUE.    !PCM
+          l_stats = .TRUE.   !PCM: we don't have or need this stats data,
+                             !PCM  but this flag needs to be set
+         ELSE                !PCM
+          l_clim = .FALSE.   !PCM
+          l_stats = .FALSE.   !PCM
+         ENDIF
+C PCM2        WRITE(*,*) 'aaaaaaaaa 1st year temperature'
+C PCM2        DO mnth=1,12
+C PCM2          WRITE(*,'(30f5.0)') xtmpv(1,mnth,1:30) 
+C PCM2        ENDDO
+C PCM2        WRITE(*,*) 'bbbbbbbbb'
         withcloudcover=.FALSE.
       ELSEIF (clim_type.EQ.2) THEN
 *----------------------------------------------------------------------*
@@ -2056,6 +2090,10 @@ c     create the continuous land use (cluse)
           DO year=yr0,yrf
             DO ft=1,nft
               cluse(ft,year-yr0+1) = lutab(luse(year-yr0+1),ft)
+              !print*, year,yr0
+              !print*, luse(year-yr0+1)
+              !print*, lutab(luse(year-yr0+1),ft)
+              !print*, cluse(ft,year-yr0+1) 
             ENDDO
           ENDDO
         ELSE            
@@ -2120,7 +2158,7 @@ c     create the continuous land use (cluse)
 *----------------------------------------------------------------------*
 * Start of climate data exists 'if' statement.                         *
 *----------------------------------------------------------------------*
-      IF ((l_clim).AND.(l_stats).AND.(l_soil(1)).AND.(l_soil(3)).AND.
+        IF((l_clim).AND.(l_stats).AND.(l_soil(1)).AND.(l_soil(3)).AND.
      &(l_soil(8)).AND.(l_lu).AND.(l_countries)) THEN
 
         site_dat = site_dat + 1
@@ -2224,7 +2262,7 @@ c     &site_dat,lat,lon,ca
      &wtswc,l_parameter)
 
 *----------------------------------------------------------------------*
-* Write site info to 'site_indo.dat'.                                  *
+* Write site info to 'site_info.dat'.                                  *
 *----------------------------------------------------------------------*
       CALL CO2_0_F(co20,co2f,yearv,yr0,spinl,co2,co2const,nyears)
       
@@ -2695,6 +2733,14 @@ c     &site_dat,lat,lon,ca
             ENDIF
           ENDDO
         ENDDO
+C PCM2        WRITE(*,*)'metyear,yr0m' 
+C PCM2        WRITE(*,*) metyear,yr0m 
+C PCM2        DO mnth=1,12
+C PCM2          WRITE(*,'(30f5.0)') xtmpv(metyear-yr0m+1,mnth,1:30) 
+C PCM2        ENDDO
+C PCM2        DO mnth=1,12
+C PCM2          WRITE(*,'(30f5.1)') tmp(mnth,1:30) 
+C PCM2        ENDDO
 
         !tmin       = 100.0d0
         yeartmp    = 0.0d0
@@ -3314,9 +3360,12 @@ c        ENDIF
               if((spinl.gt.0).and.(iyear.gt.spinl)) then
                 ftprop(ft) = cluse(ft,iyear-iyear_adj)
               else
-                if(co2const.gt.0.0) then
+C PCM temporarily changed the following line for S4v8-S6v8 TRENDY
+                if(co2const.gt.0.0) then !For TRENDY S1-S3
+C    if((co2const.gt.0.0).and.(spinl.lt.nyears)) then !For TRENDY S4-S6
                   ftprop(ft) = cluse(ft,1)
                 else
+              !print*, ft, iyear, iyear_adj, cluse(ft,iyear-iyear_adj)
                   ftprop(ft) = cluse(ft,iyear-iyear_adj)
                 endif  
               endif  
@@ -3606,6 +3655,7 @@ c     monthly initialisations
             leafresp = 0.0d0
             rootresp = 0.0d0
             stemresp = 0.0d0
+            resp     = 0.0d0 !PCM
              
 *----------------------------------------------------------------------*
 * nppstore mols
@@ -3625,8 +3675,9 @@ c     monthly initialisations
             !print*, vcmax(1,ft)
 
             lflitold = leaflit(ft)
-!      print*,'dol ',tmp(mnth,day),prc(mnth,day),hum(mnth,day),cld(mnth), 
-!     &ft,soilc(ft),s1(ft),year,mnth
+C PCM2      print*,'d2 ','tmp,prc,hum,cld,ft,soilc(ft),s1(ft),year,mnth,day'
+C PCM2      print*,'dol ',tmp(mnth,day),prc(mnth,day),hum(mnth,day),cld(mnth), 
+C PCM2     &ft,soilc(ft),s1(ft),year,mnth,day
 !      stop
 !            soilt = 0.97d0*soilt + 0.03d0*tmp(mnth,day)
 !      write(*,*) mnth,day,tleaf_n
@@ -4637,6 +4688,10 @@ c       kg_beta    = kg_beta/wi
         WRITE(80,'(100E16.8)') avnpp
 
       ELSE
+C        WRITE(80,'(A4,F7.3,F9.3)') 'BAD',lat,lon        !PCM
+C        WRITE(80,*) '                  clm stt ssc blk wfs dep lus'
+C        WRITE(80,'(f7.3,f9.3,1x,20L4)') lat,lon,l_clim,l_stats, !PCM
+C     &l_soil(1),l_soil(3),l_soil(5),l_soil(8),l_lu              !PCM
 
         WRITE(11,*) '                  clm stt ssc blk wfs dep lus'
         WRITE(11,'(f7.3,f9.3,1x,20L4)') lat,lon,l_clim,l_stats,
