@@ -253,13 +253,14 @@
 * Senescence, if rlai is greater than zero, compute senescence.        *
 *----------------------------------------------------------------------*
       IF (rlai.GT.1.0e-6) THEN
-        IF (abs(ftagh).LT.1.0E-6) THEN
+        IF (abs(ftagh).LT.1.0E-6 .AND. abs(ftagh).LT.1.d0) THEN
 *----------------------------------------------------------------------*
 * Grass senescence
 *----------------------------------------------------------------------*
           IF (soil2g.LT.half*0.5d0) THEN
             laiinc = -rlai
             ss = day + (mnth - 1)*30
+          
           ELSEIF (bbgs.GT.100) THEN
 *----------------------------------------------------------------------*
 * Check for senescence, senescence occurs there are 'sss' days colder  *
@@ -275,6 +276,15 @@
 *----------------------------------------------------------------------*
               laiinc =-rlai
               ss = day + (mnth - 1)*30
+
+            ENDIF
+          ENDIF
+          
+          IF(abs(ftagh).GT.1.d0) THEN
+            IF(day.EQ.1 .AND.(mnth.EQ.6 .OR. mnth.EQ.8 .OR. mnth.EQ.10))
+     & THEN
+              harvest = 1
+              laiinc  = -0.8d0*rlai
             ENDIF
           ENDIF
 
