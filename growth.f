@@ -188,9 +188,14 @@
           ppm(1,ft) = ftppm0(ft)
           hgt(1,ft) = 0.004d0
 
-          ! take new cohort carbon from stem litter (slc), then soil C
-          cneed_leaf   = bioleaf(ft)*cov(1,ft)
-          cneed_store  = nppstore(ft)*cov(1,ft)
+          ! take new cohort carbon (cneed) from stem litter (slc), then soil C
+          ! calculate leaf C (cneed_leaf) and store C (cneed_store) for
+          ! new cohort 
+          cneed_leaf   = 0.0d0 
+          cneed_store  = 0.0d0
+          cneed        = 0.0d0
+          cneed_leaf   = bioleaf(ft)  * cov(1,ft)
+          cneed_store  = nppstore(ft) * cov(1,ft)
           cneed        = cneed_leaf + cneed_store
           slc(ft) = slc(ft) - cneed 
           !slc(ft) = slc(ft) - (nppstore(ft) + bioleaf(ft))*cov(1,ft)
@@ -202,8 +207,11 @@
 
             ! if soil C is insufficient to support required C do not use 
             IF ((slc(ft)+sumc) .LT. 0.0d0 ) THEN
+              ! reduce store and leaf C by the amount not met by slc
               nppstore(ft) = nppstore(ft) + slc(ft)*cneed_store/cneed 
-              bioleaf(ft)  = bioleaf(ft)  + slc(ft)*cneed_leaf/cneed 
+              bioleaf(ft)  = bioleaf(ft)  + slc(ft)*cneed_leaf/cneed
+              ! reduce cover to maintain constatnt per unit area leaf
+              ! and store C for new cohort 
               cov(1,ft)    = cov(1,ft) * (1.0d0 + slc(ft)/cneed)  
             ELSE
               DO i=1,8
