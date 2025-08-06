@@ -129,7 +129,7 @@
       CHARACTER st5*1000,otags(douts)*1000,ofmt(200)*100,in2st*10000
       CHARACTER stinput*1000,stoutput*1000,stinit*1000,stco2*1000
       CHARACTER stmask*1000,country_name*1000,countries(100)*20
-      CHARACTER sttxdp*1000,stlu*1000,ststats*1000,buff1*80
+      CHARACTER sttxdp*1000,stlu*1000,ststats*1000,buff1*100
       CHARACTER param_file*1000,date*8,time*10,fttags(maxnft)*1000
 
       LOGICAL initise,initiseo,speedc,crand,xspeedc,withcloudcover
@@ -273,7 +273,7 @@
 *----------------------------------------------------------------------*
       OPEN(98,FILE=buff1,STATUS='OLD',iostat=kode)
       IF (kode.NE.0) THEN
-        DO i=1,80
+        DO i=1,100
           st1(i:i) = buff1(i:i)
         ENDDO
         WRITE(*,'('' PROGRAM TERMINATED'')')
@@ -630,7 +630,7 @@ C        WRITE(*,*) 'bbbb'
       IF (stcmp(stinit,st2).EQ.1) THEN
         narg = narg + 1
         CALL GETARG(narg,buff1)
-        DO i=1,80
+        DO i=1,100
           stinit(i:i) = buff1(i:i)
         ENDDO
       ENDIF
@@ -641,7 +641,7 @@ C        WRITE(*,*) 'bbbb'
       IF (stcmp(stoutput,st2).EQ.1) THEN
         narg = narg + 1
         CALL GETARG(narg,buff1)
-        DO i=1,80
+        DO i=1,100
           stoutput(i:i) = buff1(i:i)
         ENDDO
       ENDIF
@@ -1103,7 +1103,7 @@ C PCM       yearv(i) = mod(i-1+PHASE,cycle) + yr0s !For TRENDY S4-S6
 *----------------------------------------------------------------------*
           narg = narg + 1
           CALL GETARG(narg,buff1)
-          DO i=1,80
+          DO i=1,100
             st1(i:i) = buff1(i:i)
           ENDDO
         ENDIF
@@ -1449,20 +1449,20 @@ c     read table of conversion from class to ft's proportion
 
             narg = narg + 1
             CALL GETARG(narg,buff1)
-            DO i=1,80
+            DO i=1,100
               st1(i:i) = buff1(i:i)
             ENDDO
 
             narg = narg + 1
             CALL GETARG(narg,buff1)
-            DO i=1,80
+            DO i=1,100
               st2(i:i) = buff1(i:i)
             ENDDO
             CALL STRIPBN(st2,site0)
 
             narg = narg + 1
             CALL GETARG(narg,buff1)
-            DO i=1,80
+            DO i=1,100
               st2(i:i) = buff1(i:i)
             ENDDO
             CALL STRIPBN(st2,sitef)
@@ -1657,20 +1657,20 @@ c CLOSE added by Ghislain 15/12/03
 
         narg = narg + 1
         CALL GETARG(narg,buff1)
-        DO i=1,80
+        DO i=1,100
           param_file(i:i) = buff1(i:i)
         ENDDO
 
         narg = narg + 1
         CALL GETARG(narg,buff1)
-        DO i=1,80
+        DO i=1,100
           st2(i:i) = buff1(i:i)
         ENDDO
         CALL STRIPBN(st2,n_param_0)
 
         narg = narg + 1
         CALL GETARG(narg,buff1)
-        DO i=1,80
+        DO i=1,100
           st2(i:i) = buff1(i:i)
         ENDDO
         CALL STRIPBN(st2,n_param_f)
@@ -4715,7 +4715,7 @@ C     &l_soil(1),l_soil(3),l_soil(5),l_soil(8),l_lu              !PCM
       st1 = stoutput
       OPEN(13,FILE=st1(1:blank(st1))//'/simulation.dat')
       CALL GETARG(0,buff1)
-      DO j=1,80
+      DO j=1,100
         st1(j:j) = buff1(j:j)
       ENDDO
       st4 = stver
@@ -4730,7 +4730,7 @@ C     &l_soil(1),l_soil(3),l_soil(5),l_soil(8),l_lu              !PCM
 
       DO i=0,narg
         CALL GETARG(i,buff1)
-        DO j=1,80
+        DO j=1,100
           st1(j:j) = buff1(j:j)
         ENDDO
         WRITE(13,'(A)') st1(1:blank(st1))
