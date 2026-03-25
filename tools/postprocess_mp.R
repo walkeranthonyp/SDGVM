@@ -204,7 +204,8 @@ outnyears <- outeyear - outsyear + 1
 if(netcdf) lapply(wd_list[pia], write_sdgvm_netcdf,
                   afiles=ncdf_avars,
                   mfiles=ncdf_mvars,
-                  mc=T, procs=cores,
+                  #mc=T, procs=cores,
+                  mc=mc, procs=cores,
                   nsites=nsites, nyears=outnyears, styr=sty, lon=lon, lat=lat,
                   osyr=outsyear, person=person, email=email, institution=institution )
 

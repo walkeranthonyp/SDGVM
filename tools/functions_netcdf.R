@@ -216,6 +216,10 @@ readSDGVM_writeNCDF <- function(fname,var,newnc,ncvar,cs,pftid=NULL,
   # for monthly grid square NBP remove fire flux, lulcc flux, and leached DOC flux
   if(fname=='monthly_nep.dat') {
 
+  # for monthly grid square NBP remove fire flux, lulcc flux, yield flux, and leached DOC flux
+  #PCM if(fname=='monthly_nep.dat') {
+  #if(var$name=='nbp' & fname=='monthly_nep.dat') { #PCM
+
     #print('Made it to routine to add C fluxes to nep')
 
     m1 <- as.matrix(read.table('lch.dat'))
