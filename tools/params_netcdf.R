@@ -272,7 +272,7 @@ nbp <- list(
   lname = 'Net Biome Production',
   units = 'kg m-2 s-1',
   scale = 1/(1000*30*24*3600),
-  notes = 'These data include fire, lulcc, and leached C losses (which are annual fluxes distributed across the 12 months equally).'
+  notes = 'These data include fire, lulcc, and leached C losses (which are annual fluxes distributed across the 12 months equally, these do not include ag yield and will be different to annual nbp = yield).'
 )
 
 nbp_annual <- list(
