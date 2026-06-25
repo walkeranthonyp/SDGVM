@@ -34,10 +34,15 @@ Preserve original model configurations.
 * Code review - ad hoc, when I can get to it 
 * Other guidelines - 
 
+### Use guidelines ###
+See licencse information, GNU Affero General Public License v3.
+
+* For any publications using SDGVM please make a tag that is associated with the exact code used in your study
+
 ### Who do I talk to? ###
 
 * Repo owner or admin - walkerap@ornl.gov (this is fairly unsupported code, will do what I can to help)
-* Other community or team contact - Mark Lomas (University of Sheffield)
+* Other community or team contact - Mark Lomas (U. of Sheffield), Patrick McGuire & Tristan Quaife (U. of Reading)
 
 
 
